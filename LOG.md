@@ -11,9 +11,9 @@
     in Modern Standby from 03:28 to 07:49 on 28 Nov (plugged in; sleep timers off, so likely the
     lid or the power button); training resumed on wake. An hourly in-session check (restart if no
     run file changed in 45 min) ran from 27 Nov 21:28 until the study finished.
-- Finding: round 0 alone used 11.1 to 21.2 of the 22 CPU-hours (collapse 13.0 over 10 runs,
+- Finding: round 0 alone used 7.0 to 21.2 of the 22 CPU-hours (collapse 7.0,
   units_low_lr 21.2, width_trap 15.1, control 11.1, hidden_noise 17.1, two_causes 20.7). A further
-  round no longer fitted, so validator rule 5 forced every later decision to escalate: all
+  round no longer fitted (except in collapse), so validator rule 5 forced every later decision to escalate: all
   ambiguous-case calls escalated (agent 10/10, rules 1/1), and the units_low_lr and width_trap
   loops stopped on budget after round 0 with no decision. The 22 CPU-hours matched Lab Report 3's
   run count but not the Lab Report 4 configurations (low learning rates run all epochs; width 512).
@@ -33,9 +33,13 @@
     the shuffled training family.
   - two_causes: agent retune 10/10, raised lr to about 1e-4..3e-3; rules pd_head.
 
+- Lab Report 4 filled (5 pages): results (first round consumed the budget; decisions with budget
+  for a further round), failure modes, progress log; design figure marks the harness finished.
+  New figures `reports/figures/lr4/cost.png` and `scores.png` (`scripts/make_lr4_figures.py`).
+- Demo deck slides 4, 7, 8, 9, 10 and 11 filled; PDF exported through PowerPoint.
+
 **Remaining**
-- Fill Lab Report 4 results (section 3) and failure modes (section 4); fill the deck's REWORK
-  slides; Google Slides upload (Jamie).
+- Google Slides upload and the link in the report (Jamie); check the AI disclosure.
 - By 9 Dec: Optuna baseline on the planted cases; size the budget from round-0 cost.
 
 ## 2026-11-24

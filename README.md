@@ -77,8 +77,16 @@ python -m agents.diagnostician.planted score runs/planted-*
 
 Known cases run the agent loop, 10 repeated agent calls on that loop's first-round report (also
 the decision-consistency test) and the rule-table loop; the others run one round and then 10
-agent calls and the rule table. Progress: `runs/logs/lr4-study.log`. Keep the laptop plugged in:
-on battery, Windows Modern Standby pauses training when the screen turns off.
+agent calls and the rule table. Progress: `runs/logs/lr4-study.log`. Keep the laptop plugged in
+and the lid open: Windows Modern Standby pauses training.
+
+Round 0 can use most of a 22 CPU-hour budget when it samples width 512, leaving only escalation.
+To re-ask the same first-round report with budget for a further round (no retraining):
+
+```bash
+python -m agents.diagnostician.planted repeat --from runs/planted-units_low_lr-agent \
+    --name planted-units_low_lr-rebudget --extra-cpu-hours 22
+```
 
 Earlier study scripts: `scripts/run_lr3_study.sh` (Lab Report 3, three conditions on the subset).
 

@@ -6,7 +6,7 @@ Usage (repo root; needs python-pptx and Pillow, e.g. the system Python):
 Inputs: reports/lab_report_3_demo.pptx (slides reused for their layout), reports/figures/
 agent_design_lr4.png (scripts/make_design_figure.py --report 4) and reports/figures/lr4/*.png
 (scripts/make_lr4_figures.py). Every number on a slide comes from LOG.md or a run folder; slides
-that wait on the planted-failure study say REWORK and are filled in once it has run.
+that waited on the planted-failure study are filled from runs/planted-* (LOG.md 2026-11-29).
 """
 from __future__ import annotations
 
@@ -192,12 +192,13 @@ def build():
     source(sl, "lattice_gnn/training.py, optimize.py, validate.py; agents/diagnostician/loop.py; "
                "config/loop_lr4.yaml; LOG.md 2026-11-24")
 
-    # 4 Section 1 outputs (waits on the study)
+    # 4 Section 1 outputs: what round 0 cost
     sl = s[3]
-    title(sl, "Section 1 outputs: what each width costs")
-    remove(pictures(sl)[0])
-    caption(sl, "REWORK: CPU-hours per run against width, from every run of the planted study "
-                "(add a 'cost' figure to scripts/make_lr4_figures.py), and how much of each study width 512 used.")
+    title(sl, "Section 1 outputs: round 0 used most of the budget")
+    replace_picture(pictures(sl)[0], png(FIG / "lr4" / "cost.png"))
+    caption(sl, "What to check: a width-512 run that trained fully cost 7.3–10.8 CPU-hours, a width-64/128 run "
+                "0.3–0.6. Round 0 used 7.0–21.2 of 22 CPU-hours, so in five of six cases no further round fitted "
+                "and only escalation was allowed. The cost was charged, but on the random first draw.")
 
     # 5 Section 2: planted-failure harness
     sl = s[4]
@@ -240,19 +241,28 @@ def build():
     what(sl, "Unchanged since Lab Report 3 except that it now sees each run's CPU-hours and the CPU-hours left. "
              "claude-sonnet-5-5 via claude -p, no tools. Each planted case: one full loop, then 10 frozen "
              "calls on the loop's first-round report.")
-    pend = status("Pending", "REWORK: fill from runs/planted-*-agent and *-repeats.")
-    fill_table(sl, [("collapse: lr range 1e-2 to 1e-1, PD layer off.", "REWORK: first decision and verdict.", pend),
-                    ("units_low_lr: tet_Z04.8 ×10 and lr 1e-5 to 3e-5.", "REWORK: did it raise lr and name tet_Z04.8?", pend),
-                    ("width_trap: widths 256/512 at lr 5e-4 to 1.5e-3.", "REWORK: did it drop 512 or lower lr?", pend)])
+    fill_table(sl, [
+        ("units_low_lr: tet_Z04.8 ×10 and lr 1e-5 to 3e-5; 10 frozen calls with budget for a further round.",
+         "Raised lr to 1e-4–3e-3 in 10/10 and dropped width 512. With the original budget it escalated "
+         "instead, naming tet_Z04.8 in 10/10.",
+         status("Working", "Key passed; the rule table turned the PD layer on.")),
+        ("collapse: lr range 1e-2 to 1e-1, PD layer off; loop and 10 frozen calls.",
+         "Retuned to lr 1e-4–1e-2 every time; the loop's loss fell from 1.008 to 0.288.",
+         status("Failing", "Key needs the top of the range below 3e-3: 0/10.")),
+        ("width_trap: widths 256/512 at lr 5e-4 to 1.5e-3.",
+         "Turned the PD layer on in 10/10: round 0 had 7.5% non-PD predictions, and width 512 did not diverge.",
+         status("Limitation", "The case tested the PD rule, not the width cost.")),
+    ])
     source(sl, "runs/planted-*-agent/decisions.jsonl, *-repeats/repeats.jsonl; "
                "python -m agents.diagnostician.planted score runs/planted-*")
 
-    # 8 Section 3 outputs (waits on the study)
+    # 8 Section 3 outputs: the scored table
     sl = s[8]
     title(sl, "Section 3 outputs: agent vs rule table on planted cases")
-    remove(pictures(sl)[0])
-    caption(sl, "REWORK: the scored table for the six cases (agent loop, 10 frozen calls, rule-table loop), "
-                "with CPU-hours used and best loss per loop.")
+    replace_picture(pictures(sl)[0], png(FIG / "lr4" / "scores.png"))
+    caption(sl, "What to check: with the original budget nearly every decision was an escalation. With room for "
+                "a further round (no retraining, keys unchanged), the agent passed units_low_lr 10/10 where the "
+                "rule table failed; neither passed collapse or width_trap, and neither noticed the hidden noise.")
 
     # 9 Section 4: the rule table on the planted cases (waits on the study)
     sl = s[13]
@@ -261,11 +271,19 @@ def build():
     what(sl, "Unchanged since Lab Report 3: non-PD predictions with the PD layer off → PD layer on; otherwise "
              "zoom every range on the best run. Each planted case is built so that this rule gives the wrong "
              "answer, or so that no answer is right.")
-    pend = status("Pending", "REWORK: fill from runs/planted-*-rules.")
-    fill_table(sl, [("collapse: non-PD 0 (collapsed runs predict the mean).", "Expected: rule 2 zooms around a high lr and stays above 3×10⁻³.", pend),
-                    ("units_low_lr: the low-lr probe left non-PD 0.042.", "Expected: rule 1 turns the PD layer on first; it never escalates.", pend),
-                    ("width_trap: best runs mix widths 256 and 512.", "Expected: the zoom keeps the top three runs' widths, so 512 may stay.", pend)])
-    source(sl, "agents/diagnostician/rules.py; runs/planted-*-rules; LOG.md 2026-11-24")
+    fill_table(sl, [
+        ("control and hidden_noise: PD layer on, no correct answer.",
+         "Zoomed every range on the best runs, as the agent's retunes also did; nothing unsupported.",
+         status("Working")),
+        ("collapse: non-PD 0 (collapsed runs predict the mean); full loop.",
+         "Rule 2 zoomed to lr 0.012–0.1 and stayed there; best loss 0.875, stopped on budget at 16.9 CPU-hours.",
+         status("Failing", "Key: 0/1 (as expected).")),
+        ("units_low_lr: under-trained models with some non-PD predictions.",
+         "Rule 1 turned the PD layer on instead of raising lr; with the original budget its choice was "
+         "rejected and logged as a forced escalation.",
+         status("Failing", "Key: 0/1 (as expected).")),
+    ])
+    source(sl, "agents/diagnostician/rules.py; runs/planted-*-rules, *-rebudget; LOG.md 2026-11-29")
 
     # 10 Current failure modes
     sl = s[10]
@@ -276,20 +294,20 @@ def build():
     for i, label in enumerate(("Failure 1", "Failure 2", "Failure 3"), start=1):
         set_paragraphs(table.cell(i, 0).text_frame, [label])
     fill_table(sl, [
-        ("Training on the CPU: the agent and the rule table trained identical settings in Lab Report 3.",
-         "Their losses differed by up to 0.024, more than the 0.02 that counts as an improvement.",
-         status("Limitation", "Single verdicts near the threshold mean little; repeats are needed.")),
-        ("A planted case whose premise was not checked: lr 1e-2 to 1e-1 meant to cause non-PD predictions.",
-         "The model collapsed to the mean instead, with no non-PD predictions at all.",
-         status("Fixed", "Every case now cites the probe behind its premise.")),
-        ("An escalation that describes the corrupted family without naming it.",
-         "Scored as a miss: the check is a substring search for 'tet_Z04.8'.",
-         status("Limitation", "Read every escalation by hand as well.")),
+        ("A 22 CPU-hour budget, sized from Lab Report 3's run count; round 0 samples width 512.",
+         "Round 0 used 7.0–21.2 CPU-hours; five of six studies could only escalate after it.",
+         status("Limitation", "Size the budget from round 0's cost (Optuna baseline, 9 Dec).")),
+        ("width_trap, meant to test the width-512 cost.",
+         "Width 512 did not diverge (loss 0.275) and 7.5% of predictions were non-PD, so the PD layer came first.",
+         status("Limitation", "Redesign with the PD layer on.")),
+        ("The study, run outside the app on a laptop.",
+         "Stopped silently on 24 Nov (unnoticed for 3 days); 4.3 h of standby on 28 Nov.",
+         status("Fixed", "An hourly check restarted stalled steps; loops still cannot resume.")),
     ])
-    what(sl, "The 100-epoch cap still limits accuracy (best epochs 92–100), the agent's free-text evidence is not "
-             "checked, and CPU-hours compare conditions on this laptop only. REWORK: add what the study reveals.",
-         label="Also open:")
-    source(sl, "LOG.md 2026-11-11, 11-15, 11-24; config/planted.yaml; runs/probe-lr")
+    what(sl, "Training is not reproducible on the CPU (identical round 0s: 0.390 vs 0.385), the collapse key is "
+             "strict, label noise inside the training set leaves no trace in the report, and escalations are "
+             "scored by a substring search.", label="Also open:")
+    source(sl, "LOG.md 2026-11-24, 11-29; runs/planted-*; runs/logs/lr4-study.log")
 
     # 11 Next steps
     sl = s[15]
@@ -298,10 +316,10 @@ def build():
     box = next(sh for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.startswith("What to check"))
     box.top, box.height = Emu(int(1.35 * 914400)), Emu(int(3.2 * 914400))
     set_paragraphs(box.text_frame, [
-        "1.  Optuna baseline on every planted case, at the same 22 CPU-hours.",
+        "1.  Optuna baseline on every planted case, with the budget sized from round 0's cost.",
         "2.  Repeated loops for the cases where the agent and the rule table differ.",
         "3.  One evaluation of each condition's best model on the 64 locked test families.",
-        "4.  Menu options family_balanced_loss and physics_residual.",
+        "4.  A redesigned width_trap (PD layer on); menu options family_balanced_loss and physics_residual.",
         "5.  Final presentation and four-page paper."])
     for para in box.text_frame.paragraphs:
         para.space_after = Emu(int(0.12 * 914400))

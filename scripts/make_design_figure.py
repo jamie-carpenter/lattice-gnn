@@ -176,7 +176,7 @@ def main(report: int = 3):
     if lr4:
         # The planted-failure harness drives the loop from outside and scores it in code.
         box(ax, LX, -2.3, 4.6, 1.65, TOOL, "Planted-failure harness",
-            "injects faults; scores decisions in\ncode against a hidden answer key", "built; study running")
+            "injects faults; scores decisions in\ncode against a hidden answer key", ok)
         box(ax, 5.0, -2.3, CX + CW - 5.0, 1.65, {**LLM, "ls": (0, (4, 3))}, "Literature agent",
             "support; citations\nchecked by hand", ok)
     else:
