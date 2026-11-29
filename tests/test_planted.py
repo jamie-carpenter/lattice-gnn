@@ -6,7 +6,8 @@ import torch
 
 from agents.diagnostician.agent import decide
 from agents.diagnostician.planted import (case_loop, check_passes, copy_round0, frozen_calls, load_cases, matches,
-                                          merge, score_folder, start_structure, train_round0, write_key)
+                                          merge, optuna_case, score_folder, start_structure, train_round0,
+                                          write_key)
 from lattice_gnn.data import load_dataset
 from lattice_gnn.training import plant_label_faults
 
@@ -168,3 +169,20 @@ def test_frozen_round_and_repeats(tmp_path, graphs):
     frozen_calls(tmp_path / "g", loop2, start_structure(loop2), 1, decide_fn=fn2, rules=False,
                  log=lambda *a: None)
     assert '"cpu_hours_left": 5.0' in runner2.prompts[0]
+
+
+def test_optuna_case(tmp_path, graphs):
+    base, cases = load_cases()
+    loop = case_loop(base, cases["collapse"])
+    loop["data"] = {"paths": [SAMPLE], "split_file": None}
+    loop["training"] = {**loop["training"], "epochs": 1}
+    loop["search"] = {"lr": loop["search"]["lr"], "hidden": {"type": "categorical", "choices": [16]}}
+    loop["budget"] = {"runs": 3, "cpu_hours": 50.0}
+    final = optuna_case(loop, "o", "collapse", cases["collapse"], tmp_path, graphs)
+    assert final["check"]["decision"] == "stop"
+    info = json.loads((tmp_path / "o" / "case.json").read_text())
+    assert info["case"] == "collapse" and info["mode"] == "optuna" and info["cpu_hours"] == 50.0
+    trials = json.loads((tmp_path / "o" / "trials.json").read_text())["trials"]
+    assert len(trials) == 3 and all(1e-2 <= t["params"]["lr"] <= 1e-1 for t in trials)
+    assert {"augment", "pd_head"} <= set(trials[0]["params"])       # the menu is searched too
+    assert not (tmp_path / "o" / "planted.json").exists()           # nothing for `score` to pick up

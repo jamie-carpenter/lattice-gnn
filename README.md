@@ -88,6 +88,15 @@ python -m agents.diagnostician.planted repeat --from runs/planted-units_low_lr-a
     --name planted-units_low_lr-rebudget --extra-cpu-hours 22
 ```
 
+Final-presentation study (9 Dec): the three known cases under the Optuna baseline, the agent
+loop and the rule-table loop, each at 44 CPU-hours (about 3 days of laptop time; log
+`runs/logs/dec9-study.log`):
+
+```bash
+bash scripts/run_dec9_study.sh                     # or one case: ... run_dec9_study.sh collapse
+python -m agents.diagnostician.planted optuna --case collapse --cpu-hours 44   # one baseline
+```
+
 Earlier study scripts: `scripts/run_lr3_study.sh` (Lab Report 3, three conditions on the subset).
 
 ## Tests

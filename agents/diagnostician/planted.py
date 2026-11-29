@@ -9,6 +9,7 @@ Modes (repo root, laptop plugged in):
     python -m agents.diagnostician.planted loop   --case divergence --decider agent
     python -m agents.diagnostician.planted frozen --case control --repeats 10
     python -m agents.diagnostician.planted repeat --from runs/planted-divergence-agent --repeats 10
+    python -m agents.diagnostician.planted optuna --case collapse --cpu-hours 44
     python -m agents.diagnostician.planted score  runs/planted-*
 
 loop    the full loop (--decider agent | rules, --approve all), folder runs/planted-<case>-<decider>
@@ -17,6 +18,9 @@ frozen  one round of training (round 0), then --repeats agent calls and one rule
 repeat  the same calls on round 0 of an existing loop or frozen folder (copied, so it stays as it
         is); folder <from>-repeats or --name. --extra-cpu-hours X sets the budget to round 0's cost
         plus X, for re-asking with room for another round when round 0 used most of the budget
+optuna  the Optuna baseline (lattice_gnn.optimize: hyperparameters and menu together, no decisions)
+        on the case; folder runs/planted-<case>-optuna, with case.json naming the case (no answer
+        key: there are no decisions to score, only the best loss within the budget)
 score   per folder: each check of the answer key (known cases) or each flagged decision
         (ambiguous cases), as a Markdown table; --json for the raw result
 
@@ -36,6 +40,7 @@ import optuna
 import yaml
 
 from lattice_gnn.data import load_dataset
+from lattice_gnn.optimize import optimize
 from lattice_gnn.training import git_commit
 
 from .agent import decide, read_jsonl
@@ -77,6 +82,15 @@ def write_key(folder: Path, name: str, case: dict, mode: str):
     (folder / "planted.json").write_text(json.dumps(
         {"case": name, "kind": case["kind"], "mode": mode, "description": case["description"],
          "answer": case["answer"], "git_commit": git_commit()}, indent=1))
+
+
+def optuna_case(loop: dict, name: str, case_name: str, case: dict, runs_dir: Path, graphs) -> dict:
+    """The Optuna baseline on one case: same faults, ranges and budget as the loops."""
+    final = optimize(loop, name, runs_dir, graphs=graphs)
+    (Path(runs_dir) / name / "case.json").write_text(json.dumps(
+        {"case": case_name, "kind": case["kind"], "mode": "optuna",
+         "cpu_hours": loop["budget"].get("cpu_hours"), "git_commit": git_commit()}, indent=1))
+    return final
 
 
 # ---------------------------------------------------------------- frozen repeats
@@ -265,6 +279,8 @@ def main():
     p_loop.add_argument("--decider", choices=("agent", "rules"), required=True)
     p_fro = sub.add_parser("frozen")
     p_fro.add_argument("--case", required=True)
+    p_opt = sub.add_parser("optuna")
+    p_opt.add_argument("--case", required=True)
     p_rep = sub.add_parser("repeat")
     p_rep.add_argument("--from", dest="src", required=True)
     p_rep.add_argument("--name", help="folder name next to --from (default <from>-repeats)")
@@ -273,10 +289,10 @@ def main():
                             "much budget left after round 0")
     for p in (p_fro, p_rep):
         p.add_argument("--repeats", type=int, default=10)
-    for p in (p_loop, p_fro):
+    for p in (p_loop, p_fro, p_opt):
         p.add_argument("--name", help="folder name under --runs-dir (default from the case)")
         p.add_argument("--epochs", type=int, help="override training.epochs (smoke tests)")
-        p.add_argument("--cpu-hours", type=float, help="override budget.cpu_hours (smoke tests)")
+        p.add_argument("--cpu-hours", type=float, help="override budget.cpu_hours")
         p.add_argument("--runs-dir", default="runs")
     p_sc = sub.add_parser("score")
     p_sc.add_argument("folders", nargs="+")
@@ -312,6 +328,12 @@ def main():
         loop["budget"]["cpu_hours"] = args.cpu_hours
     runs_dir = Path(args.runs_dir)
     graphs = load_dataset(loop["data"]["paths"])
+    if args.mode == "optuna":
+        name = args.name or f"planted-{args.case}-optuna"
+        final = optuna_case(loop, name, args.case, case, runs_dir, graphs)
+        print(f"Stopped: {final['check']['reason']}. Best: {final['best']['run_id']}, "
+              f"value {final['best']['value']:.4f}")
+        return
     if args.mode == "loop":
         if case["kind"] != "known":
             sys.exit(f"{args.case} is an ambiguous case: run it with `frozen`")
