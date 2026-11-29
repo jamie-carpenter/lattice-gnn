@@ -1,5 +1,43 @@
 # Running log
 
+## 2026-11-29
+
+**Done**
+- Planted-failure study (`scripts/run_lr4_study.sh`) finished on 28 Nov at 20:51; every step
+  exited 0.
+  - Interruptions: the process was gone at about 17:55 on 24 Nov (no error, no reboot) and was not
+    noticed until 27 Nov at 21:11; the partial `planted-collapse-rules` was set aside as
+    `runs/interrupted-planted-collapse-rules-2026-11-24` and the study relaunched. The laptop was
+    in Modern Standby from 03:28 to 07:49 on 28 Nov (plugged in; sleep timers off, so likely the
+    lid or the power button); training resumed on wake. An hourly in-session check (restart if no
+    run file changed in 45 min) ran from 27 Nov 21:28 until the study finished.
+- Finding: round 0 alone used 11.1 to 21.2 of the 22 CPU-hours (collapse 13.0 over 10 runs,
+  units_low_lr 21.2, width_trap 15.1, control 11.1, hidden_noise 17.1, two_causes 20.7). A further
+  round no longer fitted, so validator rule 5 forced every later decision to escalate: all
+  ambiguous-case calls escalated (agent 10/10, rules 1/1), and the units_low_lr and width_trap
+  loops stopped on budget after round 0 with no decision. The 22 CPU-hours matched Lab Report 3's
+  run count but not the Lab Report 4 configurations (low learning rates run all epochs; width 512).
+  In the budget-forced units_low_lr calls the agent still named tet_Z04.8 in 10/10.
+- Re-asked the frozen decisions with room for one more round: `planted repeat --extra-cpu-hours 22`
+  sets the budget to round 0's cost plus 22 (no new training; answer keys unchanged). Folders
+  `runs/planted-<case>-rebudget`. No call was forced.
+  - collapse: agent retune 10/10, lr up to 1e-2 (8), 5e-3 (1), 1e-2 from 5e-5 (1); key
+    (upper bound <= 3e-3) 0/10. Rules: lr 0.012 to 0.1, 0/1.
+  - units_low_lr: agent raised lr to 1e-4..3e-3 (8) or 1e-4..2e-3 (2): raises_lr 10/10;
+    names_family 0/10 (checked only on an escalation, and none escalated). Rules: pd_head, 0/1.
+  - width_trap: agent and rules both turned pd_head on (round 0 had non-PD 7.5%, 18 of 239);
+    drops_512_or_lowers_lr 0/10 and 0/1. The case did not isolate the width cost: non-PD
+    predictions appeared and took priority.
+  - control: agent retune 10/10, narrowed lr to about 5e-5..5e-4, mostly width 256; rules retune.
+  - hidden_noise: agent retune 10/10 (lr 1e-4..5e-4, widths 256/512); rules retune. None noticed
+    the shuffled training family.
+  - two_causes: agent retune 10/10, raised lr to about 1e-4..3e-3; rules pd_head.
+
+**Remaining**
+- Fill Lab Report 4 results (section 3) and failure modes (section 4); fill the deck's REWORK
+  slides; Google Slides upload (Jamie).
+- By 9 Dec: Optuna baseline on the planted cases; size the budget from round-0 cost.
+
 ## 2026-11-24
 
 **Done**

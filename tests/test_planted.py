@@ -5,7 +5,7 @@ import pytest
 import torch
 
 from agents.diagnostician.agent import decide
-from agents.diagnostician.planted import (case_loop, check_passes, frozen_calls, load_cases, matches,
+from agents.diagnostician.planted import (case_loop, check_passes, copy_round0, frozen_calls, load_cases, matches,
                                           merge, score_folder, start_structure, train_round0, write_key)
 from lattice_gnn.data import load_dataset
 from lattice_gnn.training import plant_label_faults
@@ -155,3 +155,16 @@ def test_frozen_round_and_repeats(tmp_path, graphs):
     agent = [x for x in r["repeats"] if x["decider"] == "agent"]
     assert all(x["checks"] == {"raises_lr": False, "names_family": True} for x in agent)
     assert len(r["repeats"]) == 4
+
+    # re-asking with room for another round: the budget becomes round 0's cost plus the extra
+    used = sum(t["cpu_hours"] for t in trials)
+    loop2, key = copy_round0(folder, tmp_path / "g", extra_cpu_hours=5.0)
+    assert loop2["budget"]["cpu_hours"] == pytest.approx(used + 5.0, abs=1e-3)
+    assert key["case"] == "units_low_lr"
+    info = json.loads((tmp_path / "g" / "loop.json").read_text())
+    assert info["extra_cpu_hours"] == 5.0 and info["original_cpu_hours"] == loop["budget"]["cpu_hours"]
+    runner2 = fake_agent(ESC)
+    fn2 = lambda f, lp, s: decide(f, lp, runner=runner2, structure=s)  # noqa: E731
+    frozen_calls(tmp_path / "g", loop2, start_structure(loop2), 1, decide_fn=fn2, rules=False,
+                 log=lambda *a: None)
+    assert '"cpu_hours_left": 5.0' in runner2.prompts[0]

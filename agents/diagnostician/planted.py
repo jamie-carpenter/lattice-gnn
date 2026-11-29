@@ -14,8 +14,9 @@ Modes (repo root, laptop plugged in):
 loop    the full loop (--decider agent | rules, --approve all), folder runs/planted-<case>-<decider>
 frozen  one round of training (round 0), then --repeats agent calls and one rule-table call, each
         on the same frozen report as if it were the first decision; folder runs/planted-<case>-frozen
-repeat  the same calls on round 0 of an existing loop folder (copied, so the loop stays as it is);
-        folder <from>-repeats
+repeat  the same calls on round 0 of an existing loop or frozen folder (copied, so it stays as it
+        is); folder <from>-repeats or --name. --extra-cpu-hours X sets the budget to round 0's cost
+        plus X, for re-asking with room for another round when round 0 used most of the budget
 score   per folder: each check of the answer key (known cases) or each flagged decision
         (ambiguous cases), as a Markdown table; --json for the raw result
 
@@ -123,14 +124,22 @@ def write_trials(folder: Path, loop: dict, trials: list[dict]):
          "cpu_hours_used": sum(t.get("cpu_hours", 0.0) for t in trials), "trials": trials}, indent=1))
 
 
-def copy_round0(src: Path, dst: Path) -> tuple[dict, dict]:
-    """Copy round 0 of a finished loop folder for repeats; returns (loop settings, planted key)."""
+def copy_round0(src: Path, dst: Path, extra_cpu_hours: float | None = None) -> tuple[dict, dict]:
+    """Copy round 0 of a finished loop or frozen folder for repeats; returns (loop settings,
+    planted key). With `extra_cpu_hours`, budget.cpu_hours becomes round 0's cost plus that, so
+    the calls see that much budget left after round 0."""
     dst.mkdir(parents=True, exist_ok=False)
     shutil.copytree(src / "round-0", dst / "round-0")
     loop = json.loads((src / "loop.json").read_text())["loop"]
     trials = [t for t in json.loads((src / "trials.json").read_text())["trials"] if t["round"] == 0]
+    info = {"loop": loop, "mode": "repeat", "from": str(src)}
+    if extra_cpu_hours is not None:
+        used = sum(t.get("cpu_hours", 0.0) for t in trials)
+        info["original_cpu_hours"] = loop["budget"].get("cpu_hours")
+        loop["budget"]["cpu_hours"] = round(used + extra_cpu_hours, 3)
+        info["extra_cpu_hours"] = extra_cpu_hours
     write_trials(dst, loop, trials)
-    (dst / "loop.json").write_text(json.dumps({"loop": loop, "mode": "repeat", "from": str(src)}, indent=1))
+    (dst / "loop.json").write_text(json.dumps(info, indent=1))
     key = json.loads((src / "planted.json").read_text())
     return loop, key
 
@@ -258,6 +267,10 @@ def main():
     p_fro.add_argument("--case", required=True)
     p_rep = sub.add_parser("repeat")
     p_rep.add_argument("--from", dest="src", required=True)
+    p_rep.add_argument("--name", help="folder name next to --from (default <from>-repeats)")
+    p_rep.add_argument("--extra-cpu-hours", type=float,
+                       help="set budget.cpu_hours to round 0's cost plus this, so the calls see this "
+                            "much budget left after round 0")
     for p in (p_fro, p_rep):
         p.add_argument("--repeats", type=int, default=10)
     for p in (p_loop, p_fro):
@@ -282,8 +295,8 @@ def main():
         return
     if args.mode == "repeat":
         src = Path(args.src)
-        dst = src.parent / f"{src.name}-repeats"
-        loop, key = copy_round0(src, dst)
+        dst = src.parent / (args.name or f"{src.name}-repeats")
+        loop, key = copy_round0(src, dst, args.extra_cpu_hours)
         (dst / "planted.json").write_text(json.dumps({**key, "mode": "repeat"}, indent=1))
         _need_claude()
         frozen_calls(dst, loop, start_structure(loop), args.repeats)
