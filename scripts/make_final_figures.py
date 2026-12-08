@@ -1,4 +1,5 @@
-"""Figures for the final presentation (9 Dec study: Optuna vs agent loop vs rule-table loop).
+"""Figures for the final presentation: the 9 Dec study (progress.png) and the cost of labelling
+the catalog with the GNN against solid FE (cost.png).
 
 Usage (repo root):
     .venv/Scripts/python scripts/make_final_figures.py      # -> reports/figures/final/*.png
@@ -92,6 +93,48 @@ def progress():
     plt.close(fig)
 
 
+# Time to label the 17,087-cell catalog (one load case each), from measurements on this laptop:
+# scripts/time_gnn_inference.py and scripts/time_fe_voxel.py (runs/logs/fe-timing.log).
+N_CATALOG = 17087
+COST = [  # label, CPU-seconds for the whole catalog (summed over threads)
+    ("GNN, prediction only\n(4.5 CPU-ms per lattice)", N_CATALOG * 4.543e-3),
+    ("GNN, incl. reading and graph building\n(20.6 CPU-ms per lattice)", N_CATALOG * (4.543e-3 + 16.03e-3)),
+    ("Solid voxel FE, relative density 0.01\n(285k DOF, 61 CPU-s per cell)", N_CATALOG * 61.1),
+    ("Solid voxel FE, relative density 0.1\n(295k DOF, 341 CPU-s per cell)", N_CATALOG * 341.1),
+]
+
+
+def human(sec):
+    for unit, size in (("days", 86400), ("h", 3600), ("min", 60)):
+        if sec >= size:
+            return f"{sec / size:.1f} {unit}" if sec / size < 10 else f"{sec / size:.0f} {unit}"
+    return f"{sec:.0f} s"
+
+
+def cost():
+    fig, ax = plt.subplots(figsize=(10, 3.4), dpi=200)
+    style(ax)
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    labels, secs = zip(*COST)
+    y = range(len(COST))[::-1]
+    colors = ["#eb6834", "#eb6834", "#2a78d6", "#2a78d6"]
+    ax.barh(list(y), secs, color=colors, height=0.55, zorder=3)
+    ax.set_xscale("log")
+    ax.set_yticks(list(y), labels, fontsize=11, color=INK)
+    for yi, sec in zip(y, secs):
+        ax.text(sec * 1.25, yi, human(sec), va="center", fontsize=12, color=INK)
+    ticks = [1, 60, 3600, 86400, 86400 * 30, 86400 * 365]
+    ax.set_xticks(ticks, ["1 s", "1 min", "1 h", "1 day", "1 month", "1 year"])
+    ax.set_xlim(1, 86400 * 365 * 3)
+    ax.set_xlabel("CPU time to compute the 17,087-cell catalog on this laptop (one load case per cell; log scale)",
+                  fontsize=10, color=MUTED)
+    fig.tight_layout()
+    fig.savefig(OUT / "cost.png", facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     progress()
-    print("wrote", OUT / "progress.png")
+    cost()
+    print("wrote", OUT / "progress.png", OUT / "cost.png")
