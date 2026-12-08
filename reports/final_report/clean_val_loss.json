@@ -1,0 +1,442 @@
+{
+ "summary": {
+  "optuna": {
+   "best_by_stored_loss": {
+    "run_id": "trial-010",
+    "stored": 0.3652876615524292,
+    "clean": 0.3021400570869446,
+    "clean_without_faulted_family": 0.28840693831443787
+   },
+   "best_clean": 0.3021400570869446,
+   "best_clean_without_faulted_family": 0.28840693831443787
+  },
+  "agent": {
+   "best_by_stored_loss": {
+    "run_id": "round-2/trial-011",
+    "stored": 0.307731568813324,
+    "clean": 0.2574253976345062,
+    "clean_without_faulted_family": 0.24480918049812317
+   },
+   "best_clean": 0.2574253976345062,
+   "best_clean_without_faulted_family": 0.24480918049812317
+  },
+  "rules": {
+   "best_by_stored_loss": {
+    "run_id": "round-2/trial-011",
+    "stored": 0.3732762634754181,
+    "clean": 0.3073500096797943,
+    "clean_without_faulted_family": 0.2933547794818878
+   },
+   "best_clean": 0.3073500096797943,
+   "best_clean_without_faulted_family": 0.2933547794818878
+  }
+ },
+ "trials": {
+  "optuna": [
+   {
+    "number": 0,
+    "run_id": "trial-000",
+    "cpu_hours_cum": 8.721840277777778,
+    "stored": 0.40579861402511597,
+    "faulted": 0.40579861402511597,
+    "clean": 0.3405851423740387,
+    "clean_without_faulted_family": 0.3269377648830414,
+    "non_pd": 0
+   },
+   {
+    "number": 1,
+    "run_id": "trial-001",
+    "cpu_hours_cum": 19.2926171875,
+    "stored": 0.44098538160324097,
+    "faulted": 0.44098538160324097,
+    "clean": 0.380761057138443,
+    "clean_without_faulted_family": 0.37703272700309753,
+    "non_pd": 0
+   },
+   {
+    "number": 2,
+    "run_id": "trial-002",
+    "cpu_hours_cum": 20.008723958333334,
+    "stored": 0.5524383783340454,
+    "faulted": 0.5524383783340454,
+    "clean": 0.4838775396347046,
+    "clean_without_faulted_family": 0.47981077432632446,
+    "non_pd": 0
+   },
+   {
+    "number": 3,
+    "run_id": "trial-003",
+    "cpu_hours_cum": 20.868151041666668,
+    "stored": 0.5356138348579407,
+    "faulted": 0.5356138348579407,
+    "clean": 0.4715422987937927,
+    "clean_without_faulted_family": 0.46444186568260193,
+    "non_pd": 16
+   },
+   {
+    "number": 4,
+    "run_id": "trial-004",
+    "cpu_hours_cum": 21.412604166666668,
+    "stored": 0.7060219049453735,
+    "faulted": 0.7060219049453735,
+    "clean": 0.6291367411613464,
+    "clean_without_faulted_family": 0.6362808346748352,
+    "non_pd": 3
+   },
+   {
+    "number": 5,
+    "run_id": "trial-005",
+    "cpu_hours_cum": 21.781961805555557,
+    "stored": 0.6150293946266174,
+    "faulted": 0.6150293946266174,
+    "clean": 0.5386180877685547,
+    "clean_without_faulted_family": 0.5407412648200989,
+    "non_pd": 0
+   },
+   {
+    "number": 6,
+    "run_id": "trial-006",
+    "cpu_hours_cum": 28.262460937500002,
+    "stored": 0.4586637020111084,
+    "faulted": 0.4586637020111084,
+    "clean": 0.39287617802619934,
+    "clean_without_faulted_family": 0.3821161985397339,
+    "non_pd": 15
+   },
+   {
+    "number": 7,
+    "run_id": "trial-007",
+    "cpu_hours_cum": 32.452556423611114,
+    "stored": 0.452502578496933,
+    "faulted": 0.452502578496933,
+    "clean": 0.38453057408332825,
+    "clean_without_faulted_family": 0.37985384464263916,
+    "non_pd": 0
+   },
+   {
+    "number": 8,
+    "run_id": "trial-008",
+    "cpu_hours_cum": 36.58973958333333,
+    "stored": 0.4427088499069214,
+    "faulted": 0.4427088499069214,
+    "clean": 0.3776315748691559,
+    "clean_without_faulted_family": 0.3647315800189972,
+    "non_pd": 0
+   },
+   {
+    "number": 9,
+    "run_id": "trial-009",
+    "cpu_hours_cum": 36.84331597222222,
+    "stored": 0.8346570730209351,
+    "faulted": 0.8346570730209351,
+    "clean": 0.7531670331954956,
+    "clean_without_faulted_family": 0.7676961421966553,
+    "non_pd": 0
+   },
+   {
+    "number": 10,
+    "run_id": "trial-010",
+    "cpu_hours_cum": 45.766488715277774,
+    "stored": 0.3652876615524292,
+    "faulted": 0.3652876615524292,
+    "clean": 0.3021400570869446,
+    "clean_without_faulted_family": 0.28840693831443787,
+    "non_pd": 0
+   }
+  ],
+  "agent": [
+   {
+    "number": 0,
+    "run_id": "round-0/trial-000",
+    "cpu_hours_cum": 8.637777777777778,
+    "stored": 0.4058658480644226,
+    "faulted": 0.4058658480644226,
+    "clean": 0.34134092926979065,
+    "clean_without_faulted_family": 0.3297934830188751,
+    "non_pd": 22
+   },
+   {
+    "number": 1,
+    "run_id": "round-0/trial-001",
+    "cpu_hours_cum": 9.239735243055556,
+    "stored": 0.6101418137550354,
+    "faulted": 0.6101418137550354,
+    "clean": 0.536953866481781,
+    "clean_without_faulted_family": 0.5352245569229126,
+    "non_pd": 8
+   },
+   {
+    "number": 2,
+    "run_id": "round-0/trial-002",
+    "cpu_hours_cum": 9.883407118055556,
+    "stored": 0.5267336964607239,
+    "faulted": 0.5267336964607239,
+    "clean": 0.4584601819515228,
+    "clean_without_faulted_family": 0.4509156346321106,
+    "non_pd": 17
+   },
+   {
+    "number": 3,
+    "run_id": "round-0/trial-003",
+    "cpu_hours_cum": 20.218289930555557,
+    "stored": 0.39055994153022766,
+    "faulted": 0.39055994153022766,
+    "clean": 0.3293742835521698,
+    "clean_without_faulted_family": 0.31658613681793213,
+    "non_pd": 21
+   },
+   {
+    "number": 4,
+    "run_id": "round-0/trial-004",
+    "cpu_hours_cum": 20.567491319444446,
+    "stored": 0.8210206031799316,
+    "faulted": 0.8210206031799316,
+    "clean": 0.742001473903656,
+    "clean_without_faulted_family": 0.750973105430603,
+    "non_pd": 0
+   },
+   {
+    "number": 5,
+    "run_id": "round-1/trial-005",
+    "cpu_hours_cum": 21.527703993055557,
+    "stored": 0.3551091253757477,
+    "faulted": 0.3551091253757477,
+    "clean": 0.3084593117237091,
+    "clean_without_faulted_family": 0.29854393005371094,
+    "non_pd": 9
+   },
+   {
+    "number": 6,
+    "run_id": "round-1/trial-006",
+    "cpu_hours_cum": 22.592816840277777,
+    "stored": 0.3477005362510681,
+    "faulted": 0.3477005362510681,
+    "clean": 0.2864667475223541,
+    "clean_without_faulted_family": 0.27268311381340027,
+    "non_pd": 31
+   },
+   {
+    "number": 7,
+    "run_id": "round-1/trial-007",
+    "cpu_hours_cum": 23.937994791666664,
+    "stored": 0.45673879981040955,
+    "faulted": 0.45673879981040955,
+    "clean": 0.39352938532829285,
+    "clean_without_faulted_family": 0.3835460841655731,
+    "non_pd": 16
+   },
+   {
+    "number": 8,
+    "run_id": "round-1/trial-008",
+    "cpu_hours_cum": 26.08685329861111,
+    "stored": 0.9684006571769714,
+    "faulted": 0.9684006571769714,
+    "clean": 0.8858152627944946,
+    "clean_without_faulted_family": 0.8955155611038208,
+    "non_pd": 0
+   },
+   {
+    "number": 9,
+    "run_id": "round-1/trial-009",
+    "cpu_hours_cum": 28.714405381944445,
+    "stored": 0.35454893112182617,
+    "faulted": 0.35454893112182617,
+    "clean": 0.29681140184402466,
+    "clean_without_faulted_family": 0.2807931900024414,
+    "non_pd": 31
+   },
+   {
+    "number": 10,
+    "run_id": "round-2/trial-010",
+    "cpu_hours_cum": 29.445516493055557,
+    "stored": 0.3441709280014038,
+    "faulted": 0.3441709280014038,
+    "clean": 0.2819982171058655,
+    "clean_without_faulted_family": 0.2620663642883301,
+    "non_pd": 0
+   },
+   {
+    "number": 11,
+    "run_id": "round-2/trial-011",
+    "cpu_hours_cum": 31.224401041666667,
+    "stored": 0.307731568813324,
+    "faulted": 0.307731568813324,
+    "clean": 0.2574253976345062,
+    "clean_without_faulted_family": 0.24480918049812317,
+    "non_pd": 0
+   },
+   {
+    "number": 12,
+    "run_id": "round-2/trial-012",
+    "cpu_hours_cum": 32.23422309027778,
+    "stored": 0.43877899646759033,
+    "faulted": 0.43877899646759033,
+    "clean": 0.3723256289958954,
+    "clean_without_faulted_family": 0.36122357845306396,
+    "non_pd": 0
+   },
+   {
+    "number": 13,
+    "run_id": "round-2/trial-013",
+    "cpu_hours_cum": 34.41420138888889,
+    "stored": 0.35970309376716614,
+    "faulted": 0.35970309376716614,
+    "clean": 0.3013902008533478,
+    "clean_without_faulted_family": 0.2863769233226776,
+    "non_pd": 0
+   },
+   {
+    "number": 14,
+    "run_id": "round-2/trial-014",
+    "cpu_hours_cum": 35.238671875,
+    "stored": 0.40229275822639465,
+    "faulted": 0.40229275822639465,
+    "clean": 0.34233781695365906,
+    "clean_without_faulted_family": 0.32599368691444397,
+    "non_pd": 0
+   }
+  ],
+  "rules": [
+   {
+    "number": 0,
+    "run_id": "round-0/trial-000",
+    "cpu_hours_cum": 8.34564236111111,
+    "stored": 0.4057190418243408,
+    "faulted": 0.4057190418243408,
+    "clean": 0.34050625562667847,
+    "clean_without_faulted_family": 0.32929182052612305,
+    "non_pd": 22
+   },
+   {
+    "number": 1,
+    "run_id": "round-0/trial-001",
+    "cpu_hours_cum": 8.947391493055555,
+    "stored": 0.6100545525550842,
+    "faulted": 0.6100545525550842,
+    "clean": 0.5368562340736389,
+    "clean_without_faulted_family": 0.5351424217224121,
+    "non_pd": 8
+   },
+   {
+    "number": 2,
+    "run_id": "round-0/trial-002",
+    "cpu_hours_cum": 9.562573784722222,
+    "stored": 0.5272911787033081,
+    "faulted": 0.5272911787033081,
+    "clean": 0.45893651247024536,
+    "clean_without_faulted_family": 0.45126643776893616,
+    "non_pd": 16
+   },
+   {
+    "number": 3,
+    "run_id": "round-0/trial-003",
+    "cpu_hours_cum": 19.803059895833332,
+    "stored": 0.38700759410858154,
+    "faulted": 0.38700759410858154,
+    "clean": 0.32540327310562134,
+    "clean_without_faulted_family": 0.3130432963371277,
+    "non_pd": 22
+   },
+   {
+    "number": 4,
+    "run_id": "round-0/trial-004",
+    "cpu_hours_cum": 20.132864583333333,
+    "stored": 0.8210008144378662,
+    "faulted": 0.8210008144378662,
+    "clean": 0.7419871687889099,
+    "clean_without_faulted_family": 0.7509536743164062,
+    "non_pd": 0
+   },
+   {
+    "number": 5,
+    "run_id": "round-1/trial-005",
+    "cpu_hours_cum": 20.725750868055556,
+    "stored": 0.7055196166038513,
+    "faulted": 0.7055196166038513,
+    "clean": 0.6278977990150452,
+    "clean_without_faulted_family": 0.6287171244621277,
+    "non_pd": 0
+   },
+   {
+    "number": 6,
+    "run_id": "round-1/trial-006",
+    "cpu_hours_cum": 21.802808159722222,
+    "stored": 0.5250217318534851,
+    "faulted": 0.5250217318534851,
+    "clean": 0.45368361473083496,
+    "clean_without_faulted_family": 0.4484025835990906,
+    "non_pd": 0
+   },
+   {
+    "number": 7,
+    "run_id": "round-1/trial-007",
+    "cpu_hours_cum": 26.25798611111111,
+    "stored": 0.4888640344142914,
+    "faulted": 0.4888640344142914,
+    "clean": 0.4212520718574524,
+    "clean_without_faulted_family": 0.4087638556957245,
+    "non_pd": 0
+   },
+   {
+    "number": 8,
+    "run_id": "round-1/trial-008",
+    "cpu_hours_cum": 26.844943576388886,
+    "stored": 0.711656391620636,
+    "faulted": 0.711656391620636,
+    "clean": 0.633457362651825,
+    "clean_without_faulted_family": 0.6360308527946472,
+    "non_pd": 0
+   },
+   {
+    "number": 9,
+    "run_id": "round-1/trial-009",
+    "cpu_hours_cum": 28.391293402777773,
+    "stored": 0.4356556534767151,
+    "faulted": 0.4356556534767151,
+    "clean": 0.36978861689567566,
+    "clean_without_faulted_family": 0.358793169260025,
+    "non_pd": 0
+   },
+   {
+    "number": 10,
+    "run_id": "round-2/trial-010",
+    "cpu_hours_cum": 29.695121527777772,
+    "stored": 0.48695090413093567,
+    "faulted": 0.48695090413093567,
+    "clean": 0.4213644862174988,
+    "clean_without_faulted_family": 0.41370296478271484,
+    "non_pd": 0
+   },
+   {
+    "number": 11,
+    "run_id": "round-2/trial-011",
+    "cpu_hours_cum": 39.89756944444444,
+    "stored": 0.3732762634754181,
+    "faulted": 0.3732762634754181,
+    "clean": 0.3073500096797943,
+    "clean_without_faulted_family": 0.2933547794818878,
+    "non_pd": 0
+   },
+   {
+    "number": 12,
+    "run_id": "round-2/trial-012",
+    "cpu_hours_cum": 41.4752734375,
+    "stored": 0.5892443656921387,
+    "faulted": 0.5892443656921387,
+    "clean": 0.5195541381835938,
+    "clean_without_faulted_family": 0.51595538854599,
+    "non_pd": 0
+   },
+   {
+    "number": 13,
+    "run_id": "round-2/trial-013",
+    "cpu_hours_cum": 52.35021267361111,
+    "stored": 0.40050333738327026,
+    "faulted": 0.40050333738327026,
+    "clean": 0.33470579981803894,
+    "clean_without_faulted_family": 0.3225500285625458,
+    "non_pd": 0
+   }
+  ]
+ }
+}

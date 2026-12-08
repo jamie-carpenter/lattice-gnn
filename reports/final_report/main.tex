@@ -34,11 +34,12 @@ families it has not seen and can return stiffness matrices that are not positive
 I built a research loop in which one LLM agent reads each round's evaluation, diagnoses the
 failure and decides whether to retune the search, change the model's structure or escalate to
 a human, while deterministic code trains, evaluates, validates every decision and charges a
-CPU-hour budget. On three planted faults at 44 CPU-hours each, the agent loop reached a lower
-validation loss than Optuna in two (0.308 against 0.365 and 0.233 against 0.534) and lost in the
-third (0.230 against 0.199). It passed only one of four pre-registered checks on naming the
-planted cause, a rule table in the same loop came within training noise of it in one case, and
-each result rests on a single loop per condition.
+CPU-hour budget. On three planted faults with a budget of 44 CPU-hours each, the agent loop
+reached a lower validation loss than Optuna in two (0.308 against 0.406 within budget, and 0.233
+against 0.534) and lost in the third (0.230 against 0.199). It passed one of four pre-registered
+answer-key checks, a rule table in the same loop came within training noise of it in one case, and
+each result rests on a single loop per condition, so the pre-registered success criterion was not
+met. The agent acted as an effective adaptive tuner, not as a reliable diagnostician.
 Code: \url{https://github.com/jamie-carpenter/lattice-gnn}.
 \end{abstract}
 
@@ -53,7 +54,8 @@ relative density of 0.01, the stretch-dominated simple cubic cell is 360 times s
 struts than the bending-dominated body-centred cell. Lumpe and Stankovi\'c~\cite{lumpe} generated
 17,087 unique cells from crystal networks and computed the homogenized stiffness of each. Solid
 finite-element (FE) homogenization of the simplest of these cells took 61--341 CPU-seconds per
-load case on my laptop, or 12--67 days of CPU time for the catalog, whereas a trained GNN predicts
+load case on my laptop, or 12--67 days of CPU time for one load case across the catalog and six
+times that for the full orthotropic tensor, whereas a trained GNN predicts
 all nine orthotropic constants for every cell in 1.3 CPU-minutes. For such a surrogate to be
 useful in design, however, it must generalize to lattice families it has not seen and return a PD
 stiffness, so that every strain stores positive energy. My default model fails on both counts: on
@@ -71,8 +73,8 @@ Rodrigues et al.~\cite{rodrigues} traced an LLM advisor's early lead to its defa
 configuration. Agents fared better when they read training logs between
 rounds~\cite{huai}, localized injected faults in deep-learning programs~\cite{kim}, or controlled
 training recipes within bounds~\cite{aitm}, and a physically constrained scorecard has served as
-the arbiter of agent edits to interatomic potentials~\cite{osaro}. None of these places a rule
-table and an LLM in the same loop, and none scores the agent on faults whose cause is known in
+the arbiter of agent edits to interatomic potentials~\cite{osaro}. To my knowledge, none of these
+places a rule table and an LLM in the same loop, and none scores the agent on faults whose cause is known in
 advance.
 
 \textbf{Why an agent.} An optimizer such as Optuna~\cite{optuna} adjusts numbers within a fixed
@@ -84,12 +86,13 @@ learning-rate range or from corrupted labels. A single prompt does not suffice e
 each decision depends on training runs that do not yet exist. The decision therefore needs tools,
 memory across rounds and a stopping rule, which is what an agent provides.
 
-\textbf{Contributions.} (i)~A loop in which one LLM makes the only non-deterministic decision and
-code trains, evaluates, validates and charges compute. (ii)~An evaluation that isolates the LLM:
-a rule table in the same loop and Optuna over the same options, at equal CPU-hours, on planted
+\textbf{Contributions.} (i)~A loop in which one LLM makes
+the single judgment of each round, and deterministic code trains, evaluates, validates and charges
+compute. (ii)~An evaluation that isolates the LLM:
+a rule table in the same loop and Optuna over the same options, at a matched CPU-hour budget, on planted
 faults with pre-registered answer keys that code checks and the agent never sees. (iii)~The
-finding that the agent's gains came from reading under-training and collapse correctly, not from
-naming the planted cause, and that no search improved on the untuned surrogate when no fault was
+finding that the agent's gains came from effective retuning rather than from naming the planted
+cause, and that no search improved on the untuned surrogate when no fault was
 planted.
 
 \section{System Design}
@@ -110,8 +113,9 @@ Young's and three shear moduli relative to the base material and three Poisson c
 models per round within the current ranges; without it the agent would tune values itself, worse
 and at greater cost. \emph{Train}: records each run's CPU-hours; without it no decision has an
 effect. \emph{Evaluate}: writes per-family errors and tests every predicted stiffness for PD
-through the smallest eigenvalue of its normalized $3\times3$ compliance block, with a tolerance of
-$3.6\times10^{-7}$ from single-precision rounding; without it the agent cannot tell which
+through the smallest eigenvalue of its normalized $3\times3$ compliance block, which must exceed
+$3.6\times10^{-7}$ (three single-precision epsilons); the six moduli are predicted as $\log_{10}$
+values, so the shear terms are positive by construction; without it the agent cannot tell which
 families fail and no LLM-free verdict remains. \emph{Checks}: label the previous decision
 \emph{improved} only if the next round beats it by more than the seed-to-seed spread, and stop
 the study when the remaining budget cannot pay for a round; without them the agent could
@@ -124,8 +128,11 @@ no tools of its own, reads the evaluation report, the optimizer history and its 
 and returns JSON with one decision: \emph{retune} (new ranges), \emph{change structure} (one menu
 option, kept afterwards) or \emph{escalate} (to me). Without it the loop reduces to the optimizer
 alone, which is the ablation measured. The menu holds the PD output layer and data augmentation;
-the PD layer maps the coupling outputs through partial correlations to a correlation matrix, so
-every predicted compliance block is PD while every PD block remains reachable.
+the PD layer maps the three coupling outputs $a_{ij}$ to partial correlations $r_{ij}=\tanh a_{ij}$
+and builds the normalized block $(1-\epsilon)R+\epsilon I$, $\epsilon=10^{-5}$, from the
+correlation matrix $R$ with $R_{01}=r_{01}$, $R_{02}=r_{02}$ and
+$R_{12}=r_{01}r_{02}+\sqrt{(1-r_{01}^2)(1-r_{02}^2)}\,r_{12}$, so every prediction is PD while
+every PD block remains reachable.
 \textbf{Human gate.} I approve structural changes and answer escalations; in the studies below
 the gate approved unattended and an escalation ended the study. A separate literature agent
 worked outside the loop, and I checked each of its page citations by hand.
@@ -138,18 +145,23 @@ the rule table now also serves as a baseline on those faults.
 
 \section{Evaluation}
 \textbf{LLM-free checks and success criterion.} Every verdict is computed in code: the PD test,
-the validator, the improvement check against the seed spread (0.02 in loss on the 2,000-lattice
-subset, where two seeds of the default model differ by 0.008--0.023), and the answer keys. The
-loss is the standardized mean squared error on validation lattices from held-out families, so
-1.0 equals predicting the mean. The agent succeeds if, at equal CPU-hours, its loop reaches a
-lower best loss than both baselines by more than the seed spread, and if its decisions pass the
-answer keys of the planted cases.
+the validator, the improvement check, and the answer keys. The
+loss is the standardized mean squared error
+$L=\frac{1}{9N}\sum_{n}\sum_{k}\bigl((\hat y_{nk}-y_{nk})/\sigma_k\bigr)^2$ over the $N$
+validation lattices from held-out families and the nine targets, with $\sigma_k$ the training-set
+standard deviation, so 1.0 roughly equals predicting the mean. The improvement threshold of 0.02 is
+empirical, not a significance test: two seeds of the default model on the 2,000-lattice subset
+differ by 0.008--0.023. The agent succeeds if, within the same budget, its loop reaches a lower
+best loss than both baselines by more than 0.02, and if its decisions pass the answer keys of the
+planted cases. Split, ranges, epochs (100, patience 20) and keys are in the repository's
+\texttt{config/} files.
 
 \textbf{Baselines.} Both use the same tools, data split, ranges and budget. Optuna searches the
 hyperparameters and both menu options jointly from the first run. The rule table takes the
 agent's place in the same loop: if any prediction is non-PD and the PD layer is off, it enables
 the layer; otherwise it narrows each range around the best run so far. It therefore commits
-stepwise as the agent does, so a difference between the two isolates the LLM's diagnosis.
+stepwise as the agent does, so a difference between the two isolates the LLM; being a single rule,
+it is a deliberately weak baseline, and a richer hand-written policy might close more of the gap.
 
 \textbf{Without a planted fault, no search helped.} On the 2,000-lattice subset at 20 runs, the
 best losses were 0.225 for Optuna, 0.218 for the rule table and 0.229 for the agent, all within
@@ -167,15 +179,18 @@ learning rate where width 512 diverged in an earlier pilot test whether the agen
 against accuracy.
 
 \begin{table}[!t]\centering\footnotesize
-\caption{Planted cases at 44 CPU-hours: best validation loss (CPU-hours used) and answer-key
-checks passed by the agent loop. Bold: lowest loss.}\label{tab:cases}
+\caption{Planted cases with a 44 CPU-hour budget: best validation loss (CPU-hours used) and the
+agent loop's answer-key checks. Bold: lowest loss. Optuna's \texttt{units\_low\_lr} best came
+after 44 CPU-hours; within budget it was 0.406.}\label{tab:cases}
 \setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\linewidth}{@{}lcccY@{}}\toprule
-Case & Optuna & Agent loop & Rule table & Agent key check\\\midrule
-\texttt{units\_low\_lr} & 0.365 (45.8) & \textbf{0.308} (35.2) & 0.373 (52.4) & raises lr: pass; names family: not tested\\
-\texttt{collapse} & 0.534 (44.1) & \textbf{0.233} (30.0) & 0.252 (39.2) & lowers lr first: fail\\
-\texttt{width\_trap} & \textbf{0.199} (45.0) & 0.230 (39.5) & 0.238 (36.9) & drops 512 or lowers
-  lr: fail\\\bottomrule
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}\toprule
+Case / \emph{agent key check} & Optuna & Agent loop & Rule table\\\midrule
+\texttt{units\_low\_lr} & 0.365 (45.8) & \textbf{0.308} (35.2) & 0.373 (52.4)\\
+\multicolumn{4}{@{}l@{}}{\quad\emph{lr low $\ge10^{-4}$: pass; names the family: fail (no escalation)}}\\[2pt]
+\texttt{collapse} & 0.534 (44.1) & \textbf{0.233} (30.0) & 0.252 (39.2)\\
+\multicolumn{4}{@{}l@{}}{\quad\emph{lr high $\le3\times10^{-3}$ at first decision: fail ($10^{-2}$)}}\\[2pt]
+\texttt{width\_trap} & \textbf{0.199} (45.0) & 0.230 (39.5) & 0.238 (36.9)\\
+\multicolumn{4}{@{}l@{}}{\quad\emph{drops width 512 or lr $\le4\times10^{-4}$ at first decision: fail}}\\\bottomrule
 \end{tabularx}
 \end{table}
 
@@ -189,16 +204,20 @@ dashed: the 44 CPU-hour budget.}\label{fig:progress}
 \texttt{units\_low\_lr} the agent attributed the high error and the non-PD predictions to
 under-training and raised the learning rate, and then enabled the PD layer; both decisions
 improved the loss (0.391, 0.348, 0.308), whereas the rule table applied the PD layer first, as its
-rule dictates, and ended at 0.373. In \texttt{collapse} the agent moved the learning rate two
+rule dictates, and ended at 0.373. Because one validation family carries the planted label fault,
+these losses are measured against corrupted labels; re-scored on the correct labels the three best
+models give 0.257, 0.302 and 0.307, so the ranking holds. In \texttt{collapse} the agent moved the learning rate two
 decades down at its first decision, lowering the loss from 1.007 to 0.287 with less than a third of
 the budget, while Optuna spent its budget on 83 cheap collapsing runs and reached 0.534. Its upper
 bound of $10^{-2}$, however, exceeded the key's $3\times10^{-3}$, so it fails the check as
 pre-registered, and the rule table, narrowing downward over six decisions, ended within the
 spread of it (0.252). In \texttt{width\_trap} both loops answered the 7.5\% non-PD predictions with
 the PD layer, a round that cost about 24 CPU-hours for three runs and did not improve the loss,
-while Optuna found 0.199 at its fifth run. The agent thus beat Optuna by more than the seed spread
-in two of three cases, beat the rule table by more than the spread only in
-\texttt{units\_low\_lr}, and passed one of four key checks against none for the rule table.
+while Optuna found 0.199 at its fifth run. Three measures should be kept apart. In optimization, the agent beat Optuna by more than 0.02 in
+two of three cases and the rule table only in \texttt{units\_low\_lr}. In intervention, it chose
+an accepted remedy in one of three checks; in diagnosis, it never named the corrupted family. Its
+one of four key checks compares with none for the rule table, and the pre-registered success
+criterion was not met.
 
 \textbf{Consistency.} Ten repeated calls on the same frozen report, for each of six planted cases,
 never changed the agent's decision type, and only the range bounds varied, so every key check
@@ -213,8 +232,9 @@ would have fabricated plausible agent behaviour; a failed call now stops the run
 covers it. A budget of 22 CPU-hours, sized from the earlier run count, was consumed by the first
 random round (7.0--21.2 CPU-hours, driven by width-512 runs of 7--11 CPU-hours each), so five of six
 cases were decided by the draw rather than by any decision; the budget was therefore doubled to
-44 CPU-hours, so that each loop can afford further rounds. Because the budget is checked
-only between rounds, the rule-table loop overshot to 52.4 CPU-hours. The studies took seven to
+44 CPU-hours, so that each loop can afford further rounds. Because the budget is a soft cap
+checked only between rounds, the rule-table loop overshot to 52.4 CPU-hours; truncating every study
+at 44 CPU-hours changes only Optuna's \texttt{units\_low\_lr} best, from 0.365 to 0.406. The studies took seven to
 eight days of laptop wall time, were killed four times by application restarts and an operating
 system update, and are now launched outside the application under an hourly watchdog.
 \textbf{The human must stay in the loop} to set the answer keys and thresholds before any run,
@@ -238,11 +258,12 @@ in \texttt{width\_trap}, and it cannot see faults that leave no trace in the val
 Each condition ran once per case on a 2,000-lattice subset, CPU training is not bit-reproducible
 (identical first rounds differed by up to 0.024), and the 64 locked test families were never
 evaluated, so leads below 0.02 are unresolved. The answer keys are strict and partly scored by
-string match. Two planned menu options, a family-balanced loss and a physics residual, were not
+string match, the rule table is a weak baseline, and Optuna can select the same structural remedies,
+only without a stated reason. Two planned menu options, a family-balanced loss and a physics residual, were not
 built, which leaves the agent few structural choices.
 
-\textbf{Cost.} Each decision took 11--13\,s and about US\$0.06--0.07, so the LLM cost of a study is
-below one dollar, against about 40 CPU-hours of training; compute, not the LLM, limits the method.
+\textbf{Cost.} Each decision took 9--22\,s and US\$0.05--0.11, and all eight decisions in
+the planted studies cost US\$0.52, against about 40 CPU-hours of training; compute, not the LLM, limits the method.
 
 \textbf{Next steps.} First, repeat the loops on \texttt{units\_low\_lr} and \texttt{collapse} and
 evaluate each condition's best model once on the locked test families, so that the agent's lead
@@ -252,10 +273,11 @@ so that only the cost trade-off remains, and add the family-balanced loss to the
 \section{Conclusion}
 A GNN surrogate for the stiffness of strut lattices fails on unseen families and can return
 non-PD stiffness. I placed one LLM diagnostician in a loop of deterministic tools and compared it,
-at equal CPU-hours, with Optuna and with a rule table in the same loop. On planted faults, the
-agent reached a lower loss than Optuna in two of three cases, by reading under-training and
-collapse correctly, but it named the planted cause in only one of four checks, and without a
-planted fault no search improved on the untuned surrogate.
+at a matched CPU-hour budget, with Optuna and with a rule table in the same loop. On planted faults,
+the agent reached a lower loss than Optuna in two of three cases by retuning the learning rate
+correctly, but it passed only one of four answer-key checks and never named a corrupted family, and
+without a planted fault no search improved on the untuned surrogate. An LLM can thus be an
+effective adaptive controller of the search without yet being a reliable diagnostician.
 
 \begin{thebibliography}{00}
 \bibitem{lumpe} T.~S. Lumpe and T.~Stankovi\'c, ``Exploring the property space of periodic
