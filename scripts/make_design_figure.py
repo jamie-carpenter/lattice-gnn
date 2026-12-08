@@ -1,6 +1,7 @@
 """Draw the agent-design figure for the lab reports (template item C1).
 
 Usage:
+    python scripts/make_design_figure.py --report 5   # final presentation -> reports/figures/agent_design_final.{pdf,png}
     python scripts/make_design_figure.py --report 4   # Lab Report 4 -> reports/figures/agent_design_lr4.{pdf,png}
     python scripts/make_design_figure.py              # Lab Report 3 -> reports/figures/agent_design_lr3.{pdf,png}
     python scripts/make_design_figure.py --report 2   # Lab Report 2 -> reports/figures/agent_design.{pdf,png}
@@ -96,7 +97,8 @@ def check_overflow(fig, ax):
 
 def main(report: int = 3):
     lr3 = report >= 3
-    lr4 = report == 4
+    lr4 = report >= 4
+    final = report == 5
     ok = "finished" if lr3 else "built"
     fig, ax = plt.subplots(figsize=(7.0, 6.0))
     ax.set_xlim(-0.1, 12.75)
@@ -152,8 +154,8 @@ def main(report: int = 3):
             "approves structural\nchanges; answers\nescalations", ok)
         box(ax, RX, 3.3, RW, 2.4, TOOL, "Optuna baseline",
             "hyperparameters and\nmenu searched jointly,\n"
-            + ("same 22 CPU-hours" if lr4 else "same 20-run budget"),
-            "planned for planted" if lr4 else ok)
+            + ("same 44 CPU-hours" if final else "same 22 CPU-hours" if lr4 else "same 20-run budget"),
+            ok if final else "planned for planted" if lr4 else ok)
         box(ax, RX, 0.55, RW, 2.4, TOOL, "Rule-table baseline",
             "rule table replaces\nthe LLM in the loop:\nnon-PD → PD layer,\nelse zoom on best", ok)
     else:
@@ -199,7 +201,7 @@ def main(report: int = 3):
 
     check_overflow(fig, ax)
     OUT.mkdir(parents=True, exist_ok=True)
-    stem = "agent_design_lr4" if lr4 else "agent_design_lr3" if lr3 else "agent_design"
+    stem = "agent_design_final" if final else "agent_design_lr4" if lr4 else "agent_design_lr3" if lr3 else "agent_design"
     fig.savefig(OUT / f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(OUT / f"{stem}.png", dpi=200, bbox_inches="tight")
     print(f"Saved {OUT / stem}.pdf and .png")
@@ -207,5 +209,5 @@ def main(report: int = 3):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--report", type=int, choices=(2, 3, 4), default=3)
+    parser.add_argument("--report", type=int, choices=(2, 3, 4, 5), default=3)
     main(parser.parse_args().report)

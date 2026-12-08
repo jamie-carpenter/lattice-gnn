@@ -19,23 +19,26 @@
 - Decisions and answer-key checks (`planted score`):
   - units_low_lr:
     - Agent: retune (raised lr), then change_structure (pd_head); both improved the loss.
-      raises_lr yes; names_family no (it never escalated).
+      Best loss per round: 0.391, 0.348, 0.308. raises_lr yes; names_family no (it never
+      escalated).
     - Rules: change_structure, then retune; 0/2.
     - The rule loop overshot to 52.4 of 44 CPU-hours: the budget is checked only between rounds,
       so a round that started within budget ran past it.
   - collapse:
     - Agent: retune > change_structure > retune > retune > escalate. Its first retune
       (lr 1e-4 to 1e-2) again missed the key's upper bound of 3e-3. lowers_lr_first no;
-      structure_first no.
-    - Rules: retune x2 > change_structure > retune x3, slowly narrowing lr downward; 0/2.
+      structure_first no. Best loss per round: 1.007, 0.287 (retune), 0.331 (pd_head),
+      0.262, 0.233.
+    - Rules: retune x2 > change_structure > retune x3, slowly narrowing lr downward; 0/1.
   - width_trap:
-    - Both loops turned on change_structure (pd_head) first, and the budget then ran out after
-      2 rounds. drops_512_or_lowers_lr no for both.
+    - Both loops turned on change_structure (pd_head) first (18 of 239 predictions non-PD), and
+      the budget then ran out after 2 rounds. The pd_head round was worse (best 0.33 against 0.230
+      and 0.238 in round 0) and cost about 24 CPU-hours for 3 runs. drops_512_or_lowers_lr no for both.
     - Optuna kept searching for the whole budget and found the lowest loss.
 - Reading:
   - The agent loop beat Optuna on 2 of 3 cases at equal budget: collapse 0.233 vs 0.534, with
     less compute; units_low_lr 0.308 vs 0.365.
-  - The agent passed 1 of 5 answer-key checks and the rule table 0 of 5. The agent's lower losses
+  - The agent passed 1 of the 4 answer-key checks and the rule table 0 of 4. The agent's lower losses
     therefore come from effective retuning rather than from naming the planted fault.
 - Interruptions (`runs/logs/dec9-study.log`):
   - The study died three times during units_low_lr-rules-44 (2, 3 and 4 Dec). The 4 Dec kill came
