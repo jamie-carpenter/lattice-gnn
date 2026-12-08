@@ -40,7 +40,7 @@ CASES = [("collapse", "Collapse"), ("units_low_lr", "Units error"), ("width_trap
 def rbox(ax, x, y, w, h, text, fc=CODE_FILL, ec=INK, lw=1.3, bold=False, color=INK):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.1", fc=fc,
                                 ec=ec, lw=lw, zorder=2))
-    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=12.5, color=color,
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=14, color=color,
             fontweight="bold" if bold else "normal", linespacing=1.3, zorder=3)
 
 
@@ -50,45 +50,45 @@ def arrow(ax, x0, x1, y, color=INK):
 
 
 def failure_figure() -> None:
-    W, H = 16.6, 4.6
+    W, H = 12.4, 2.45
     fig = plt.figure(figsize=(W, H))
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, W)
     ax.set_ylim(0, H)
     ax.axis("off")
 
-    bw, bh, gap = 2.45, 1.05, 0.5
-    x0 = 1.45
+    bw, bh, gap = 1.9, 0.85, 0.3
+    x0 = 0.95
     # before
-    yb = 2.85
-    ax.text(0.3, yb + bh / 2, "Before", ha="left", va="center", fontsize=15, fontweight="bold",
+    yb = 1.5
+    ax.text(0.02, yb + bh / 2, "Before", ha="left", va="center", fontsize=16, fontweight="bold",
             color=INK)
-    steps = ["sign-in to the AI\nservice expires", "every AI call returns\nan error",
-             "error read as an\ninvalid answer", "logged as a “forced\nescalation”"]
+    steps = ["sign-in to the AI\nservice expires", "every AI call\nreturns an error",
+             "error read as an\ninvalid answer", "logged as a\n“forced escalation”"]
     for i, s in enumerate(steps):
         x = x0 + i * (bw + gap)
         rbox(ax, x, yb, bw, bh, s)
         arrow(ax, x + bw, x + bw + gap, yb + bh / 2)
     xl = x0 + 4 * (bw + gap)
-    rbox(ax, xl, yb, W - 0.3 - xl, bh, "the study carries on with\ndecisions the AI never made",
+    rbox(ax, xl, yb, W - 0.03 - xl, bh, "study carries on with\ndecisions the AI never made",
          fc=BAD_FILL, ec=BAD_EDGE, lw=1.8, color=BAD_EDGE, bold=True)
 
     # after
-    ya = 0.95
-    ax.text(0.3, ya + bh / 2, "Now", ha="left", va="center", fontsize=15, fontweight="bold",
+    ya = 0.05
+    ax.text(0.02, ya + bh / 2, "Now", ha="left", va="center", fontsize=16, fontweight="bold",
             color=INK)
     rbox(ax, x0, ya, bw, bh, "an AI call fails\n(any reason)")
     arrow(ax, x0 + bw, x0 + bw + gap, ya + bh / 2)
     rbox(ax, x0 + bw + gap, ya, 2 * bw + gap, bh, "the run stops with an error;\nnothing is logged as a decision",
          fc="white", lw=1.8)
-    ax.text(x0 + 3 * (bw + gap) + 0.1, ya + bh / 2, "unit test checks this; found while\n"
-            "preparing the planted-fault study", ha="left", va="center", fontsize=12, color=MUTED,
+    ax.text(x0 + 3 * (bw + gap) + 0.1, ya + bh / 2, "a unit test checks this; found while\n"
+            "preparing the planted-fault study", ha="left", va="center", fontsize=14, color=MUTED,
             style="italic", linespacing=1.3)
-    ax.plot([0.3, W - 0.3], [2.3, 2.3], color=MUTED, lw=0.8, ls=(0, (1.5, 3)))
+    ax.plot([0.02, W - 0.02], [1.2, 1.2], color=MUTED, lw=0.8, ls=(0, (1.5, 3)))
 
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(OUT / f"slide11_failure.{ext}", dpi=200, bbox_inches="tight", pad_inches=0.05)
+        fig.savefig(OUT / f"slide11_failure.{ext}", dpi=220, pad_inches=0)
     plt.close(fig)
     print("wrote", OUT / "slide11_failure.png")
 
@@ -109,36 +109,35 @@ def cost_rows():
 
 def cost_figure() -> None:
     rows = cost_rows()
-    fig, ax = plt.subplots(figsize=(10.5, 4.6))
+    fig, ax = plt.subplots(figsize=(7.6, 2.75))
     for i, r in enumerate(rows):
         y = len(rows) - 1 - i
         ax.plot([r["ai_h"], r["cpu"]], [y, y], color="#b8b8b4", lw=2.0, zorder=2)
-        ax.plot(r["cpu"], y, "o", color="#555555", ms=12, zorder=3)
-        ax.plot(r["ai_h"], y, "o", color=AI_EDGE, ms=12, zorder=3)
-        ax.text(r["cpu"] * 1.35, y, f"training\n{r['cpu']:.0f} CPU-hours", va="center", ha="left",
-                fontsize=12.5, color=INK, linespacing=1.2)
-        ax.text(r["ai_h"] / 1.35, y, f"AI: {r['ai_h'] * 3600:.0f} s\nUS\\${r['usd']:.2f}, "
-                f"{r['calls']} call{'s' if r['calls'] > 1 else ''}", va="center", ha="right",
-                fontsize=12.5, color=INK, linespacing=1.2)
+        ax.plot(r["cpu"], y, "o", color="#555555", ms=11, zorder=3)
+        ax.plot(r["ai_h"], y, "o", color=AI_EDGE, ms=11, zorder=3)
+        ax.text(r["cpu"] * 1.4, y, f"training\n{r['cpu']:.0f} CPU-h", va="center", ha="left",
+                fontsize=13, color=INK, linespacing=1.1)
+        ax.text(r["ai_h"] / 1.4, y, f"AI: {r['ai_h'] * 3600:.0f} s\nUS\\${r['usd']:.2f}", va="center",
+                ha="right", fontsize=13, color=INK, linespacing=1.1)
         ratio = float(f"{r['cpu'] / r['ai_h']:.2g}")    # two significant figures
         xm = (r["cpu"] * r["ai_h"]) ** 0.5
-        ax.text(xm, y + 0.12, f"{ratio:,.0f}× longer", ha="center", va="bottom",
-                fontsize=12, color=MUTED, style="italic")
+        ax.text(xm, y + 0.1, f"{ratio:,.0f}× longer", ha="center", va="bottom",
+                fontsize=13, color=MUTED, style="italic")
     ax.set_yticks(range(len(rows)))
-    ax.set_yticklabels([r["label"] for r in rows][::-1], fontsize=13.5)
+    ax.set_yticklabels([r["label"] for r in rows][::-1], fontsize=14)
     ax.tick_params(axis="y", which="both", left=False, right=False)
     ax.set_xscale("log")
-    ax.set_xlim(1e-4, 1e3)
-    ax.set_xlabel("hours per study (log scale)", fontsize=13)
-    ax.tick_params(axis="x", labelsize=12)
+    ax.set_xlim(2e-4, 2e3)
+    ax.set_xlabel("hours per study (log scale)", fontsize=14)
+    ax.tick_params(axis="x", labelsize=13)
     ax.xaxis.grid(True, which="major", color="#e4e4e0", lw=0.8, zorder=0)
-    ax.set_ylim(-0.6, len(rows) - 0.4)
+    ax.set_ylim(-0.6, len(rows) - 0.35)
     total = sum(r["usd"] for r in rows)
-    ax.set_title(f"AI decisions are cheap next to training: US\\${total:.2f} for all three studies",
-                 loc="left", fontsize=14, color=INK, pad=10)
+    ax.set_title(f"AI cost: US\\${total:.2f} for all three studies", loc="left", fontsize=15,
+                 color=INK, pad=8)
     fig.tight_layout()
     for ext in ("png", "pdf"):
-        fig.savefig(OUT / f"slide11_cost.{ext}", dpi=200, bbox_inches="tight", pad_inches=0.05)
+        fig.savefig(OUT / f"slide11_cost.{ext}", dpi=220, bbox_inches="tight", pad_inches=0.05)
     plt.close(fig)
     print("wrote", OUT / "slide11_cost.png")
 

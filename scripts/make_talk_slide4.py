@@ -9,8 +9,8 @@ Writes, in reports/figures/talk/:
                              locked split (splits/main.json) as tiles, grouped by crystal system and
                              coloured by train / validation / test.
   slide4_parity.{png,pdf}    predicted against simulated Ex for the default model (runs/main-full,
-                             no PD layer) on the 2,032 validation lattices, non-PD predictions in
-                             orange (lattice_gnn.evaluate.is_positive_definite).
+                             no PD layer) on the 2,032 validation lattices, non-positive-definite
+                             predictions in orange (lattice_gnn.evaluate.is_positive_definite).
 """
 from __future__ import annotations
 
@@ -128,8 +128,8 @@ def parity_figure():
     err = (10 ** np.abs(pred[:, 0] - true[:, 0]) - 1) * 100
     n_fam = len({family(str(n)) for n in d["names"]})
 
-    fig, ax = plt.subplots(figsize=(6.4, 6.0), dpi=200)
-    lo, hi = min(x.min(), y.min()) / 2, max(x.max(), y.max()) * 2
+    fig, ax = plt.subplots(figsize=(5.6, 5.5), dpi=240)
+    lo, hi = min(x.min(), y.min()) / 2, max(x.max(), y.max()) * 8   # headroom for the legend
     t = np.array([lo, hi])
     band = ax.fill_between(t, t / 2, t * 2, color="#ececea", lw=0, zorder=0)
     line, = ax.plot(t, t, color=INK, lw=1.0, zorder=1)
@@ -140,14 +140,14 @@ def parity_figure():
     ax.set_xlim(lo, hi); ax.set_ylim(lo, hi); ax.set_aspect("equal")
     ax.set_xlabel(r"simulated $E_x/E_s$ (catalog)")
     ax.set_ylabel(r"predicted $E_x/E_s$ (surrogate)")
-    ax.set_title(f"{len(x):,} lattices in {n_fam} families never seen in training",
-                 fontsize=13, color=INK, loc="left")
+    ax.set_title(f"{len(x):,} validation lattices, {n_fam} unseen families",
+                 fontsize=16, color=INK, loc="left")
     ax.legend([line, band, ok, bad],
-              ["perfect prediction", "within a factor of 2", "physically valid prediction",
-               f"not physically valid: {(~pd_ok).sum()} ({(~pd_ok).mean():.1%})"],
-              loc="upper left", fontsize=11, frameon=False, markerscale=2.2, handlelength=1.6)
+              ["perfect prediction", "within a factor of 2", "positive-definite",
+               "non-positive-definite"],
+              loc="upper left", fontsize=14, frameon=False, markerscale=2.2, handlelength=1.6)
     ax.text(0.96, 0.04, f"median error in $E_x$: {np.median(err):.0f}%", transform=ax.transAxes,
-            fontsize=12, color=INK, ha="right", va="bottom")
+            fontsize=15, color=INK, ha="right", va="bottom")
     fig.tight_layout()
     for ext in ("png", "pdf"):
         fig.savefig(OUT / f"slide4_parity.{ext}", facecolor="white")

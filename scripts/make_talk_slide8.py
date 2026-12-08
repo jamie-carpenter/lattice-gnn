@@ -47,7 +47,7 @@ def main() -> None:
     bad = sum(r["hours"] for r in rows if r["loss"] > BAD)
     print(f"total {total:.0f} h, width 512 {wide:.0f} h, trained badly {bad:.0f} h")
 
-    fig, ax = plt.subplots(figsize=(11.5, 5.4))
+    fig, ax = plt.subplots(figsize=(8.6, 5.0))
     xs = [i + 0.8 * r["round"] for i, r in enumerate(rows)]
     for x, r in zip(xs, rows):
         col = WIDTH_COL[r["width"]]
@@ -59,39 +59,34 @@ def main() -> None:
     # rounds
     for k in range(4):
         sel = [x for x, r in zip(xs, rows) if r["round"] == k]
-        ax.text((sel[0] + sel[-1]) / 2, -1.6, f"round {k}", ha="center", va="top", fontsize=13,
+        ax.text((sel[0] + sel[-1]) / 2, -0.8, f"round {k}", ha="center", va="top", fontsize=15,
                 color=MUTED)
     # the decision that opened width 512 (after round 1)
     xm = (xs[9] + xs[10]) / 2
     ax.annotate("agent allows\nwidth 512", xy=(xm, 6.2), xytext=(xm, 14.5), ha="center",
-                va="bottom", fontsize=13, color=s2.STRETCH, linespacing=1.2,
-                arrowprops=dict(arrowstyle="-|>", color=s2.STRETCH, lw=1.4))
-
-    ax.text(0.015, 0.97, "budget: 20 runs  →  every bar cost the same: one run\n"
-            f"total {total:.0f} h (6 days); width-512 runs {wide:.0f} h; "
-            f"badly trained runs {bad:.0f} h",
-            transform=ax.transAxes, ha="left", va="top", fontsize=13, color=INK, linespacing=1.5)
+                va="bottom", fontsize=15, color=s2.STRETCH, linespacing=1.2,
+                arrowprops=dict(arrowstyle="-|>", color=s2.STRETCH, lw=1.6))
+    ax.set_yticks([0, 5, 10, 15, 20])
+    ax.text(0.2, 0.96, "every bar cost the budget\nthe same: one run", transform=ax.transAxes,
+            ha="left", va="top", fontsize=15, color=INK, style="italic", linespacing=1.25)
 
     ax.set_xlim(xs[0] - 0.8, xs[-1] + 0.8)
-    ax.set_ylim(0, 24)
+    ax.set_ylim(0, 22)
     ax.set_xticks([])
     ax.tick_params(axis="x", which="both", bottom=False, top=False)
-    ax.set_ylabel("wall-clock hours per run", fontsize=14)
-    ax.tick_params(axis="y", labelsize=12.5)
+    ax.set_ylabel("wall-clock hours per run", fontsize=16)
+    ax.tick_params(axis="y", labelsize=14)
     ax.yaxis.grid(True, color="#e4e4e0", lw=0.8, zorder=0)
     ax.set_axisbelow(True)
 
     handles = [Patch(fc=WIDTH_COL[64], ec="none", label="width 64–128"),
                Patch(fc=WIDTH_COL[256], ec="none", label="width 256"),
                Patch(fc=WIDTH_COL[512], ec="none", label="width 512"),
-               Patch(fc="white", ec=INK, hatch="///", label="trained badly")]
-    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False,
-              fontsize=12.5, handlelength=1.6, columnspacing=2.2)
-    fig.text(0.01, 0.005, "Lab Report 3 pilot, 5–11 Nov. Wall-clock time including laptop standby "
-             "pauses; the pilot did not record CPU-hours.", fontsize=11, color=MUTED, ha="left",
-             va="bottom")
+               Patch(fc="white", ec=INK, hatch="///", label="poor: val. loss > 0.2")]
+    ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=4, frameon=False,
+              fontsize=14, handlelength=1.4, handletextpad=0.5, columnspacing=1.2)
 
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout()
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
         fig.savefig(OUT / f"slide8_pilot.{ext}", dpi=200, bbox_inches="tight", pad_inches=0.05)

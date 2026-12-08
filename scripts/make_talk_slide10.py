@@ -34,10 +34,10 @@ CASES = [("collapse", "Collapse"), ("units_low_lr", "Units error + low learning 
 METHODS = [("optuna", "Optuna alone", s2.BEND, "s"), ("agent", "Agent loop", s2.STRETCH, "o"),
            ("rules", "Rule-table loop", "#555555", "D")]
 # answer-key checks (LOG.md 2026-12-07): group -> (case, check, agent passed, rule table passed)
-CHECKS = [("Fix chosen", [("Collapse", "first decision lowers\nthe learning rate enough", False, False),
-                          ("Units error", "raises the learning rate", True, False),
-                          ("Width trap", "first decision drops 512\nor lowers the learning rate", False, False)]),
-          ("Diagnosis", [("Units error", "escalates, naming the\ncorrupted family", False, False)])]
+CHECKS = [("Fix chosen", [("Collapse", "first decision lowers\nlearning rate enough", False, False),
+                          ("Units error", "raises learning rate", True, False),
+                          ("Width trap", "first decision drops\n512 or lowers rate", False, False)]),
+          ("Diagnosis", [("Units error", "escalates, naming\nthe corrupted family", False, False)])]
 FADE = 0.3                                        # alpha of the part after the budget
 SYM = "DejaVu Sans"                               # STIX lacks the tick and cross glyphs
 
@@ -56,9 +56,9 @@ def best_so_far(case: str, method: str):
 
 
 def main() -> None:
-    fig = plt.figure(figsize=(16, 5.6))
-    gs = fig.add_gridspec(1, 4, width_ratios=[1, 1, 1, 1.15], wspace=0.32, left=0.05, right=0.99,
-                          top=0.84, bottom=0.14)
+    fig = plt.figure(figsize=(12.4, 5.1))
+    gs = fig.add_gridspec(1, 4, width_ratios=[1, 1, 1, 1.3], wspace=0.5, left=0.07, right=0.995,
+                          top=0.83, bottom=0.15)
     for k, (case, title) in enumerate(CASES):
         ax = fig.add_subplot(gs[0, k])
         finals = []
@@ -78,83 +78,88 @@ def main() -> None:
             print(f"{case:13s} {method:7s} best within budget {ys[-1]:.3f}; at end {y[-1]:.3f} "
                   f"({x[-1]:.1f} CPU-h, {len(x)} runs)")
         ax.axvline(BUDGET, color=MUTED, lw=1.0, ls=(0, (3, 3)), zorder=1)
-        ax.set_xlim(0, 68)
+        ax.set_xlim(0, 74)
         ax.set_xticks([0, 20, 40, 60])
         lo, hi = ax.get_ylim()
         if k == 0:
-            ax.text(BUDGET + 0.8, hi - 0.02 * (hi - lo), "budget", color=MUTED, fontsize=11.5,
+            ax.text(BUDGET + 0.8, hi - 0.02 * (hi - lo), "budget", color=MUTED, fontsize=13,
                     va="top", ha="left")
         # direct labels for the final values, nudged apart
-        gap = 0.08 * (hi - lo)
+        gap = 0.1 * (hi - lo)
         placed = []
-        lx = 55.0                                 # one label column, right of every line
+        lx = 52.0                                 # one label column, right of every line
         for v, xe, col, method in sorted(finals):
             yv = v
             while any(abs(yv - p) < gap for p in placed):
                 yv += gap
             placed.append(yv)
             bold = "bold" if v == min(f[0] for f in finals) else "normal"
-            ax.annotate(f"{v:.3f}", (xe, v), xytext=(lx, yv), fontsize=12.5, color=INK,
+            ax.annotate(f"{v:.3f}", (xe, v), xytext=(lx, yv), fontsize=14, color=INK,
                         va="center", fontweight=bold, annotation_clip=False, zorder=5,
                         bbox=dict(fc="white", ec="none", pad=0.5),
                         arrowprops=dict(arrowstyle="-", color=col, lw=0.8, shrinkA=0, shrinkB=5))
         ax.set_title(title, loc="left", fontsize=14.5, color=INK, pad=8)
-        ax.set_xlabel("CPU-hours used", fontsize=13)
-        ax.tick_params(labelsize=12)
+        ax.set_xlabel("CPU-hours used", fontsize=14)
+        ax.tick_params(labelsize=13)
         ax.yaxis.grid(True, color="#e4e4e0", lw=0.8, zorder=0)
         if k == 0:
-            ax.set_ylabel("best validation loss so far", fontsize=13)
+            ax.set_ylabel("best validation loss so far", fontsize=14)
 
     handles = [Line2D([], [], color=col, lw=2.0, marker=mk, ms=8, mec="white", label=name)
                for _, name, col, mk in METHODS]
-    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.05, 1.0), ncol=3,
-               frameon=False, fontsize=13, columnspacing=2.4)
-    fig.text(0.05, 0.015, "Lower is better. Labels: best loss within the 44 CPU-hour budget; bold: lowest. "
-             "Faded: runs after the budget.", fontsize=11.5,
-             color=MUTED, ha="left", va="bottom")
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.06, 1.01), ncol=3,
+               frameon=False, fontsize=14, columnspacing=2.0)
+    fig.text(0.07, 0.025, "Lower is better. Labels: best loss within the 44 CPU-hour budget (bold: lowest); "
+             "faded: after the budget.\nOne study per method per case; seed-to-seed spread "
+             "≈ 0.02 in loss.", fontsize=12.5, color=MUTED, ha="left", va="top",
+             linespacing=1.35)
+    fig.text(0.07, -0.115, "Agent vs Optuna: lower loss in 2 of 3 cases.   Agent vs rule table: "
+             "lower by more than 0.02 in 1 of 3.", fontsize=13.5, color=INK, ha="left",
+             va="top", fontweight="bold")
 
     # scorecard
     ax = fig.add_subplot(gs[0, 3])
     ax.axis("off")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
-    ax.text(0.0, 1.06, "Answer-key checks", fontsize=14.5, color=INK, ha="left", va="bottom",
+    ax.text(0.0, 1.06, "Answer-key checks", fontsize=15, color=INK, ha="left", va="bottom",
             transform=ax.transAxes)
-    xa, xr = 0.74, 0.92
-    ax.text(xa, 0.95, "agent", ha="center", va="center", fontsize=12, color=s2.STRETCH,
+    xa, xr = 0.75, 0.93
+    ax.text(xa, 0.95, "agent", ha="center", va="center", fontsize=13, color=s2.STRETCH,
             fontweight="bold")
-    ax.text(xr, 0.95, "rules", ha="center", va="center", fontsize=12, color="#555555",
+    ax.text(xr, 0.95, "rules", ha="center", va="center", fontsize=13, color="#555555",
             fontweight="bold")
     ax.plot([0, 1], [0.9, 0.9], color=INK, lw=0.8)
     y = 0.86
     for group, rows in CHECKS:
-        ax.text(0.0, y, group, fontsize=12.5, color=INK, ha="left", va="center", fontweight="bold")
+        ax.text(0.0, y, group, fontsize=14, color=INK, ha="left", va="center", fontweight="bold")
         for xx, i in ((xa, 2), (xr, 3)):
-            ax.text(xx, y, f"{sum(row[i] for row in rows)} / {len(rows)}", fontsize=12, color=INK,
+            ax.text(xx, y, f"{sum(row[i] for row in rows)} / {len(rows)}", fontsize=13, color=INK,
                     ha="center", va="center", fontweight="bold")
         y -= 0.045
         for case, text, a, r in rows:
-            ax.text(0.0, y, case, fontsize=11, color=MUTED, ha="left", va="top", style="italic")
-            ax.text(0.0, y - 0.05, text, fontsize=12, color=INK, ha="left", va="top",
+            ax.text(0.0, y, case, fontsize=12, color=MUTED, ha="left", va="top", style="italic")
+            ax.text(0.0, y - 0.055, text, fontsize=13, color=INK, ha="left", va="top",
                     linespacing=1.15)
             for xx, ok in ((xa, a), (xr, r)):
                 ax.text(xx, y - 0.09, "✓" if ok else "✗", ha="center", va="center",
-                        fontsize=17, family=SYM, color=s2.STRETCH if ok else "#9a9a96")
-            y -= 0.10 + 0.045 * (text.count("\n") + 1)
+                        fontsize=18, family=SYM, color=s2.STRETCH if ok else "#9a9a96")
+            y -= 0.105 + 0.052 * (text.count("\n") + 1)
         y -= 0.03
     ax.plot([0, 1], [y + 0.03, y + 0.03], color=INK, lw=0.8)
-    ax.text(0.0, y - 0.03, "passed", fontsize=12.5, color=INK, ha="left", va="center",
+    ax.text(0.0, y - 0.03, "passed", fontsize=14, color=INK, ha="left", va="center",
             fontweight="bold")
-    ax.text(xa, y - 0.03, "1 / 4", fontsize=12.5, color=INK, ha="center", va="center",
+    ax.text(xa, y - 0.03, "1 / 4", fontsize=14, color=INK, ha="center", va="center",
             fontweight="bold")
-    ax.text(xr, y - 0.03, "0 / 4", fontsize=12.5, color=INK, ha="center", va="center",
+    ax.text(xr, y - 0.03, "0 / 4", fontsize=14, color=INK, ha="center", va="center",
             fontweight="bold")
-    ax.text(0.0, y - 0.13, "Optuna alone makes no decisions to score.", fontsize=11,
-            color=MUTED, ha="left", va="center", style="italic")
+    ax.text(0.0, y - 0.1, "pre-registered criterion not met\nsame decision type in 10/10 repeat calls\n"
+            "Optuna alone makes no decisions to score", fontsize=12, color=MUTED, ha="left",
+            va="top", style="italic", linespacing=1.3)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(OUT / f"slide10_results.{ext}", dpi=200, bbox_inches="tight", pad_inches=0.05)
+        fig.savefig(OUT / f"slide10_results.{ext}", dpi=220, bbox_inches="tight", pad_inches=0.05)
     print("wrote", OUT / "slide10_results.png")
 
 

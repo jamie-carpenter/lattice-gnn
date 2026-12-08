@@ -32,7 +32,7 @@ RHO = 0.01  # relative density of every catalog cell
 PICKS = [
     ("cub_Z06.0_E1", "simple cubic"),
     ("tet_Z04.0_E5", "tetragonal"),
-    ("cub_Z12.0_E19", "cubic, Z = 12"),
+    ("cub_Z12.0_E19", "cubic"),
     ("cub_Z08.0_E3", "body-centred cubic"),
 ]
 
@@ -44,13 +44,14 @@ plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["STIXGeneral", "Times New Roman", "DejaVu Serif"],
     "mathtext.fontset": "stix",
-    "font.size": 13,
+    "font.size": 16,
     "axes.edgecolor": INK,
     "axes.linewidth": 0.9,
     "xtick.direction": "in", "ytick.direction": "in",
     "xtick.top": True, "ytick.right": True,
     "xtick.minor.visible": True, "ytick.minor.visible": True,
-    "xtick.major.size": 5, "ytick.major.size": 5,
+    "xtick.major.size": 6, "ytick.major.size": 6,
+    "xtick.labelsize": 15, "ytick.labelsize": 15, "axes.labelsize": 17,
     "xtick.minor.size": 2.5, "ytick.minor.size": 2.5,
 })
 
@@ -80,6 +81,11 @@ def badge(ax, x, y, k, size=15):
             fontweight="bold", zorder=7)
 
 
+def zlabel(k, z):
+    """Bold 'Z_k = z' in mathtext, tying a chart point to cell k."""
+    return rf"$\mathbf{{Z_{{{k}}} = {z:g}}}$"
+
+
 def sci(v):
     """3.3e-3 -> $3.3\times10^{-3}$"""
     exp = int(np.floor(np.log10(v)))
@@ -102,58 +108,51 @@ def main():
     spread = picks[0][4] / picks[-1][4]
     print("picks:", [(n, z, e) for _, n, _, z, e in picks], f"spread {spread:.0f}x")
 
-    fig = plt.figure(figsize=(11.5, 6.4), dpi=200)
-    outer = fig.add_gridspec(1, 2, width_ratios=[1.25, 2.1], wspace=0.2,
-                             left=0.005, right=0.985, top=0.92, bottom=0.12)
-    cg = outer[0].subgridspec(2, 2, wspace=0.02, hspace=0.25)
+    fig = plt.figure(figsize=(10.0, 6.0), dpi=220)
+    outer = fig.add_gridspec(1, 2, width_ratios=[1.4, 2.0], wspace=0.22,
+                             left=0.005, right=0.985, top=0.97, bottom=0.13)
+    cg = outer[0].subgridspec(2, 2, wspace=0.02, hspace=0.3)
 
-    # Left: the four cells, 2 x 2 x 2 tiling each, numbered.
+    # Left: the four cells, 2 x 2 x 2 tiling each, numbered, with Z_k in bold underneath.
     for i, (k, n, lab, z, e) in enumerate(picks):
         ax = fig.add_subplot(cg[i // 2, i % 2], projection="3d")
         cells.draw(ax, recs[n], label=False)
-        ax.set_title(f"{lab}\nZ = {z:g}", fontsize=11.5, color=INK, pad=-4)
+        ax.set_title(lab, fontsize=14, color=INK, pad=-2)
+        ax.text2D(0.5, -0.02, zlabel(k, z), transform=ax.transAxes, ha="center", va="top",
+                  fontsize=18, color=INK)
         bb = ax.get_position()
-        b = fig.add_axes([bb.x0 - 0.004, bb.y1 - 0.045, 0.03, 0.05])
+        b = fig.add_axes([bb.x0 - 0.004, bb.y1 - 0.05, 0.04, 0.06])
         b.set_axis_off(); b.set_xlim(0, 1); b.set_ylim(0, 1)
-        badge(b, 0.5, 0.5, k, size=17)
+        badge(b, 0.5, 0.5, k, size=20)
 
     # Right: modulus-density chart.
     ax = fig.add_subplot(outer[1])
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlim(1e-3, 1); ax.set_ylim(1e-7, 1)
     rho = np.logspace(-3, 0, 50)
-    ax.plot(rho, rho, color=STRETCH, lw=2.2, ls=(0, (6, 3)))
-    ax.plot(rho, rho ** 2, color=BEND, lw=2.2, ls=(0, (6, 3)))
+    ax.plot(rho, rho, color=STRETCH, lw=2.6, ls=(0, (6, 3)))
+    ax.plot(rho, rho ** 2, color=BEND, lw=2.6, ls=(0, (6, 3)))
     fig.canvas.draw()  # fix the axes layout before measuring on-screen angles
-    a1 = line_angle(ax, 0.0034, lambda x: x)
-    a2 = line_angle(ax, 0.1, lambda x: x ** 2)
-    ax.text(0.0034, 0.0034 * 1.9, "ideal stretch-dominated\n" + r"$E^*/E_s=\bar\rho$", rotation=a1,
-            rotation_mode="anchor", ha="center", va="bottom", fontsize=12, color=STRETCH)
-    ax.text(0.3, 0.09 / 5.0, "ideal bending-dominated\n" + r"$E^*/E_s=\bar\rho^{\,2}$", rotation=a2,
-            rotation_mode="anchor", ha="center", va="top", fontsize=12, color=BEND)
+    a1 = line_angle(ax, 0.035, lambda x: x)
+    a2 = line_angle(ax, 0.2, lambda x: x ** 2)
+    ax.text(0.035, 0.035 * 2.2, r"stretching, $n = 1$", rotation=a1,
+            rotation_mode="anchor", ha="center", va="bottom", fontsize=16, color=STRETCH)
+    ax.text(0.2, 0.04 / 3.0, r"bending, $n = 2$", rotation=a2,
+            rotation_mode="anchor", ha="center", va="top", fontsize=16, color=BEND)
     ax.axvline(RHO, color=MUTED, lw=0.9, ls=":", zorder=1)
-    ax.text(RHO * 1.08, 1.4e-7, r"$\bar\rho = 0.01$ (catalog)", color=MUTED, fontsize=11, va="bottom")
-    # Points at their true position; numbered badges beside them, with short leaders.
-    badge_xy = {1: (0.0058, 3.34e-3), 2: (0.0165, 2.51e-3 * 0.9), 3: (0.0165, 1.11e-3 * 0.75),
-                4: (0.0165, 9.18e-6)}
+    ax.text(RHO * 1.1, 1.4e-7, r"$\bar\rho = 0.01$", color=MUTED, fontsize=14, va="bottom")
+    # Points at their true position, each labelled with its connectivity Z. Labels sit where the
+    # reference lines leave room: Z = 12 to the left (it would cross the bending line on the right).
+    label_xy = {1: (0.0125, 4.8e-3, "left"), 2: (0.0125, 1.9e-3, "left"),
+                3: (0.0084, 1.11e-3, "right"), 4: (0.0125, 9.18e-6, "left")}
     for k, n, lab, z, e in picks:
-        bx, by = badge_xy[k]
-        ax.plot([RHO, bx], [e, by], color=MUTED, lw=0.8, zorder=4)
-        ax.plot(RHO, e, "o", ms=6, mfc=INK, mec="white", mew=1, zorder=5)
-        badge(ax, bx, by, k, size=14)
-    # The spread, just left of the points.
-    xa = 0.0078
-    ax.annotate("", xy=(xa, picks[0][4]), xytext=(xa, picks[-1][4]),
-                arrowprops=dict(arrowstyle="<->", color=INK, lw=1.1, shrinkA=0, shrinkB=0))
-    ax.text(xa * 0.88, np.sqrt(picks[0][4] * picks[-1][4]), f"{round(spread, -1):.0f}×\nat the same\ndensity",
-            ha="right", va="center", fontsize=12, color=INK)
-    # Key in the empty lower right.
-    key = "\n".join(f"{k}   Z = {z:g}:   $E_x/E_s$ = {sci(e)}" for k, n, lab, z, e in picks)
-    ax.text(0.97, 0.04, key, transform=ax.transAxes, ha="right", va="bottom", fontsize=12, color=INK,
-            linespacing=1.55)
+        lx, ly, ha = label_xy[k]
+        ax.plot([RHO, lx], [e, ly], color=MUTED, lw=0.8, zorder=4)
+        ax.plot(RHO, e, "o", ms=8, mfc=INK, mec="white", mew=1, zorder=5)
+        ax.text(lx * (1.03 if ha == "left" else 0.97), ly, zlabel(k, z), ha=ha, va="center",
+                fontsize=17, color=INK, zorder=7)
     ax.set_xlabel(r"relative density, $\bar\rho = \rho^*/\rho_s$")
     ax.set_ylabel(r"relative modulus, $E^*/E_s$")
-    ax.set_title("Same density, very different stiffness", fontsize=14, color=INK, loc="left")
 
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):

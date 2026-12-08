@@ -32,7 +32,11 @@ INK, MUTED = s2.INK, s2.MUTED
 SYMPTOM_FC, SYMPTOM_EC = "#fde3d3", s2.STRETCH      # orange: what the report shows
 CAUSE_FC, CAUSE_EC = "#f4f4f2", "#8a8a86"           # neutral: hidden cause
 FIX_FC, FIX_EC = "#e3eefb", "#257de0"               # blue: remedy
-AGENT_FC, AGENT_EC = "#e3eefb", "#257de0"
+# The agent's three decision types (slide 7), one colour each.
+ACTIONS = {"retune": ("retune", "#e3eefb", "#257de0"),
+           "structure": ("modify structure", "#ece6f7", "#7b5ea7"),
+           "escalate": ("escalate to a human", "#e9eaec", "#4a5260")}
+AGENT_FC, AGENT_EC ="#fde3d3", s2.STRETCH          # orange: the AI agent, as in the deck
 
 
 def box(ax, x, y, w, h, text, fc, ec, fs=12, bold=False, ha="center", lw=1.2):
@@ -56,39 +60,52 @@ def canvas(w, h):
 
 
 def symptoms_figure():
-    W, H = 13.0, 6.9
+    W, H = 12.4, 5.15
     fig, ax = canvas(W, H)
+    xs, ws = (0.05, 3.55, 7.4), (2.9, 3.2, 3.6)   # column x and width: symptom, cause, intervention
     # Column headers.
-    for x, t in [(1.6, "What the report shows"), (6.0, "Possible cause"), (10.6, "Remedy")]:
-        ax.text(x, H - 0.25, t, ha="center", va="top", fontsize=14, color=INK, fontweight="bold")
+    for x, w, t in zip(xs, ws, ["Observed symptom", "Possible cause", "Candidate intervention"]):
+        ax.text(x + w / 2, H - 0.05, t, ha="center", va="top", fontsize=17, color=INK,
+                fontweight="bold")
 
     groups = [
-        ("Predictions not\nphysically valid\n(non-PD)", [
-            ("Output layer unconstrained", "Turn on the PD output layer\n(change structure)", True),
-            ("Model under-trained:\nlearning rate too low", "Raise the learning rate\n(retune)", False),
+        ("Non-positive-definite\npredictions", [
+            ("Unconstrained\noutput layer", "Enable PD output layer", "structure", True),
+            ("Under-training\n(learning rate too low)", "Raise the learning rate", "retune", False),
         ]),
         ("High error on\none family", [
-            ("Learning-rate range poor", "Search new ranges\n(retune)", False),
-            ("Labels corrupted\n(e.g. a units error, ×10)", "Fix the data\n(escalate to a human)", False),
-            ("Family unlike anything\nin training", "New data or a new model\n(escalate to a human)", False),
+            ("Poor learning-rate\nrange", "Revise learning-rate range", "retune", False),
+            ("Corrupted labels\n(units error)", "Investigate and correct labels", "escalate", False),
+            ("Family unlike\ntraining data", "Expand training data or revise model", "escalate", False),
         ]),
     ]
-    row_h, gap_rows, gap_groups = 0.92, 0.22, 0.55
-    y = H - 0.85
+    row_h, gap_rows, gap_groups = 0.74, 0.14, 0.38
+    y = H - 0.62
     for symptom, causes in groups:
         n = len(causes)
         block = n * row_h + (n - 1) * gap_rows
         ys = [y - i * (row_h + gap_rows) - row_h for i in range(n)]
-        sy = y - block / 2 - 0.55
-        box(ax, 0.2, sy, 2.8, 1.1, symptom, SYMPTOM_FC, SYMPTOM_EC, fs=12.5, bold=True)
-        for (cause, fix, rule), cy in zip(causes, ys):
-            link(ax, (3.0, sy + 0.55), (4.25, cy + row_h / 2))
-            box(ax, 4.25, cy, 3.5, row_h, cause, CAUSE_FC, CAUSE_EC, fs=12)
-            link(ax, (7.75, cy + row_h / 2), (8.85, cy + row_h / 2))
-            box(ax, 8.85, cy, 3.5, row_h, fix, FIX_FC, FIX_EC, fs=12)
-            if rule:
-                ax.text(12.45, cy + row_h / 2, "a fixed rule\nalways picks this", ha="left", va="center",
-                        fontsize=10.5, color=MUTED, linespacing=1.15)
+        sh = 1.15
+        sy = y - block / 2 - sh / 2
+        box(ax, xs[0], sy, ws[0], sh, symptom, SYMPTOM_FC, SYMPTOM_EC, fs=16, bold=True, lw=1.6)
+        for (cause, fix, act, rule), cy in zip(causes, ys):
+            mid = cy + row_h / 2
+            link(ax, (xs[0] + ws[0], sy + sh / 2), (xs[1], mid), lw=1.8)
+            box(ax, xs[1], cy, ws[1], row_h, cause, CAUSE_FC, CAUSE_EC, fs=15, lw=1.4)
+            link(ax, (xs[1] + ws[1], mid), (xs[2], mid), lw=1.8)
+            label, fc, ec = ACTIONS[act]
+            box(ax, xs[2], cy, ws[2], row_h, "", fc, ec, lw=1.6)
+            ax.text(xs[2] + ws[2] / 2, mid + 0.14, fix, ha="center", va="center", fontsize=15,
+                    color=INK, zorder=3)
+            ax.text(xs[2] + ws[2] / 2, mid - 0.18, label, ha="center", va="center", fontsize=14,
+                    color=ec, fontweight="bold", zorder=3)
+            if rule:  # the rule table's fixed answer (agents/diagnostician/rules.py: non-PD -> PD layer)
+                tx = xs[2] + ws[2] + 0.15
+                ax.add_patch(FancyBboxPatch((tx, mid - 0.32), W - tx - 0.02, 0.64,
+                                            boxstyle="round,pad=0,rounding_size=0.12",
+                                            fc="#1e242c", ec="none", zorder=2))
+                ax.text(tx + (W - tx - 0.02) / 2, mid, "rule-table\ndefault", ha="center",
+                        va="center", fontsize=12.5, color="white", linespacing=1.15, zorder=3)
         y -= block + gap_groups
 
     for ext in ("png", "pdf"):
@@ -98,42 +115,46 @@ def symptoms_figure():
 
 
 def views_figure():
-    W, H = 13.0, 5.4
+    W, H = 12.4, 4.25
     fig, ax = canvas(W, H)
+    fs = 16
 
-    # Optuna.
-    ax.text(0.2, H - 0.2, "Optuna (the optimizer) sees", ha="left", va="top", fontsize=14,
+    # Conventional optimization: Optuna, which sees settings and the validation loss.
+    ax.text(0.15, H - 0.12, "Conventional optimization: Optuna", ha="left", va="top", fontsize=18,
             color=INK, fontweight="bold")
+    ax.text(0.15, H - 0.55, "automated search (TPE) over the training settings", ha="left", va="top",
+            fontsize=fs - 1, color=MUTED)
     # The first three trials of runs/planted-width_trap-optuna-44/trials.json (validation loss).
     trials = json.loads((ROOT / "runs" / "planted-width_trap-optuna-44" / "trials.json").read_text())
-    rows = [(f"lr {t['params']['lr']:.1e}, width {t['params']['hidden']}, {t['params']['layers']} layers, ...",
-             f"{t['value']:.3f}") for t in trials["trials"][:3]] + [("...", "...")]
-    ax.text(0.35, H - 0.85, "settings tried", ha="left", va="center", fontsize=11.5, color=MUTED)
-    ax.text(5.2, H - 0.85, "one score", ha="center", va="center", fontsize=11.5, color=MUTED)
+    rows = [(f"lr {t['params']['lr']:.1e}, width {t['params']['hidden']}, {t['params']['layers']} layers",
+             f"{t['value']:.3f}") for t in trials["trials"][:3]]
+    ax.text(0.3, H - 1.18, "trial settings", ha="left", va="center", fontsize=fs - 2, color=MUTED)
+    ax.text(5.3, H - 1.18, "validation loss", ha="center", va="center", fontsize=fs - 2, color=MUTED)
     for i, (s, v) in enumerate(rows):
-        yy = H - 1.35 - i * 0.48
-        ax.text(0.35, yy, s, ha="left", va="center", fontsize=12, color=INK, family="monospace")
-        ax.text(5.2, yy, v, ha="center", va="center", fontsize=12, color=INK, family="monospace")
-    box(ax, 0.2, 0.35, 5.6, 1.15, "→  next settings to try\n(never asks why a run failed)",
-        "#f4f4f2", CAUSE_EC, fs=12.5)
+        yy = H - 1.6 - i * 0.4
+        ax.text(0.3, yy, s, ha="left", va="center", fontsize=fs - 2, color=INK, family="monospace")
+        ax.text(5.3, yy, v, ha="center", va="center", fontsize=fs - 2, color=INK, family="monospace")
+    box(ax, 0.15, 0.05, 5.75, 0.95, "→  next configuration to try\n(no explicit fault diagnosis)",
+        "#f4f4f2", CAUSE_EC, fs=fs)
 
-    # Agent.
-    x0 = 6.6
-    ax.text(x0, H - 0.2, "The agent (diagnostician) reads", ha="left", va="top", fontsize=14,
+    # LLM-guided optimization: the agent reads the full evaluation and steers Optuna.
+    x0 = 6.45
+    ax.text(x0, H - 0.12, "LLM-guided optimization", ha="left", va="top", fontsize=18,
             color=INK, fontweight="bold")
-    items = ["errors for every target and every held-out family",
-             "how many predictions are not physically valid, and where",
-             "every run so far: settings, scores and CPU-hours",
-             "its own earlier decisions and whether each helped",
-             "the budget left and the options already tried"]
+    ax.text(x0, H - 0.55, "the agent reads the evaluation and steers Optuna", ha="left", va="top",
+            fontsize=fs - 1, color=MUTED)
+    items = ["errors per target and per held-out family",
+             "non-PD predictions: how many, and where",
+             "trial history: settings, losses, CPU-hours",
+             "earlier decisions and their observed effect"]
     for i, t in enumerate(items):
-        yy = H - 0.85 - i * 0.5
-        ax.plot(x0 + 0.12, yy, "o", ms=5, color=AGENT_EC)
-        ax.text(x0 + 0.35, yy, t, ha="left", va="center", fontsize=12, color=INK)
-    box(ax, x0, 0.35, 6.2, 1.15,
-        "→  one decision: retune the ranges,\nchange the structure, or escalate to a human",
-        AGENT_FC, AGENT_EC, fs=12.5)
-    ax.plot([6.25, 6.25], [0.3, H - 0.2], color="#d9d9d6", lw=1.0)
+        yy = H - 1.18 - i * 0.4
+        ax.plot(x0 + 0.1, yy, "o", ms=6, color=AGENT_EC)
+        ax.text(x0 + 0.32, yy, t, ha="left", va="center", fontsize=fs - 1, color=INK)
+    box(ax, x0, 0.05, 5.9, 0.95,
+        "→  one decision per round: retune Optuna's ranges,\nmodify the model structure, or escalate",
+        AGENT_FC, AGENT_EC, fs=fs)
+    ax.plot([6.18, 6.18], [0.05, H - 0.12], color="#d9d9d6", lw=1.0)
 
     for ext in ("png", "pdf"):
         fig.savefig(OUT / f"slide5_views.{ext}", facecolor="white", bbox_inches="tight",
