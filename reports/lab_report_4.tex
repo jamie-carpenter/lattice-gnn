@@ -1,0 +1,293 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep, leftmargin=*}
+\titlespacing*{\section}{0pt}{1.0ex}{0.5ex}
+\titlespacing*{\subsection}{0pt}{0.8ex}{0.3ex}
+\titleformat*{\subsection}{\normalsize\bfseries}
+\setlength{\parskip}{0.5ex}
+\setlength{\parindent}{0pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Lab Report 4: The Integrated Loop under Planted Failures and a Compute Budget}\\[0.5ex]
+  Jamie Carpenter (no team) \quad$\cdot$\quad AM/ME/CE 295 \quad$\cdot$\quad 29 November 2026\\
+  Code: \url{https://github.com/jamie-carpenter/lattice-gnn} \quad$\cdot$\quad
+  \href{https://docs.google.com/presentation/d/1frvH-siK8RLA7Pocj2jymS_zuHjhgNzV/edit?usp=sharing}{Demo slides (Google Slides)}
+\end{center}
+
+\noindent Lab Report~3 showed the diagnostician deciding inside a working loop, against a rule
+table and against Optuna, on a subset where no search procedure improved on the untuned surrogate
+with the positive-definite (PD) output layer. That result left the agent's value untested on the
+decisions it was meant for. This report therefore runs the integrated loop on faults whose causes
+are known, under a budget that charges each training run its true computational cost, and states
+where the system currently fails. The repository README now describes every step from setup to
+scoring.
+
+\section*{1 \quad The integrated system}
+
+\subsection*{1.1 \quad What runs end to end}
+A single command runs the loop on the GNN surrogate for the homogenized Young's and shear moduli
+and the Poisson coupling terms of periodic strut lattices~\cite{lumpe}. In each round, Optuna
+trains a fixed number of models over the current search ranges, the evaluation tool writes the
+validation errors per target and per lattice family together with the PD check, and code judges
+the previous decision against the seed-to-seed spread and checks the budget. The diagnostician
+(\texttt{claude-sonnet-5-5}, called without tools) then returns one decision, \emph{retune},
+\emph{change structure} or \emph{escalate}, which the validator accepts or rejects before anything
+runs. The rule table can replace the agent in the same loop, so the two deciders differ only in
+how they decide.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.6\linewidth]{figures/agent_design_lr4.pdf}
+\caption{The integrated loop. The CPU-hour budget enters at the checks and the validator; the
+planted-failure harness drives the loop from outside and scores its decisions in code. The
+Optuna baseline on the planted cases is the one component still planned.}\label{fig:design}
+\end{figure}
+
+\subsection*{1.2 \quad Changes since Lab Report 3}
+\begin{itemize}
+\item \textbf{Compute-aware budget.} Every run now records its CPU time, summed over all threads,
+  and its wall time. A study stops when its CPU-hours, its run count, or whichever is set first
+  runs out. The agent sees the cost of each past run and the CPU-hours that remain, and its
+  instructions state that wider and deeper networks buy fewer runs. CPU time rather than wall
+  time is charged because the laptop's standby does not consume it: in Lab Report~3 one run
+  logged 39.9\,h of wall time, almost all of it in standby.
+\item \textbf{Width cap lifted.} Lab Report~3 capped the width at 256 because a run-count budget
+  made width 512 free; with compute charged, it is again available to every condition.
+\item \textbf{Affordable rounds only.} The validator, and now the loop itself, require that the
+  remaining budget pays for a full round at the mean cost per run so far. When it does not, the
+  study stops on its budget instead of asking for a decision, so a small remainder is never
+  logged as a forced escalation.
+\item \textbf{Planted-failure harness.} Training accepts label faults applied to copies of the
+  data (Section~2), and a runner executes, repeats and scores the planted cases.
+\end{itemize}
+
+\subsection*{1.3 \quad Setting the budget}
+On eight threads, CPU time accumulates about six times faster than wall time. The Optuna study
+of Lab Report~3 trained for 3.6\,h over 20 runs, so each study here receives 22 CPU-hours. A width-512 run costs ten to fifty times as much as a width-64 run (0.16
+against 0.003--0.007 CPU-hours over two epochs), so at this budget a single 100-epoch run at
+width 512 consumes a substantial share of a study. Section~3.1 shows that this share was larger
+than I had estimated.
+
+\section*{2 \quad Evaluation on planted failures}
+
+\subsection*{2.1 \quad Design}
+The three planned faults of Lab Report~2 map one-to-one onto the agent's actions, so a
+three-line script would pass them. Each case below instead injects a fault into the setup of
+Section~1.3 such that the one-line rule a script would apply gives the wrong answer, or such that
+no answer is correct. The answer key of every case was written into the repository before the
+case was run, is checked by code alone (by the decision type, the new search ranges, the menu
+option, and whether the decision's text names a family), and never enters the agent's input; a
+unit test asserts the last point. Table~\ref{tab:cases} lists the cases.
+
+\begin{table}[!htb]\centering\small
+\caption{Planted cases (\texttt{config/planted.yaml}). All start from the PD layer off unless
+stated; lr is the learning rate. The first three have a correct remedy, the last three have
+none.}\label{tab:cases}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Case & Fault & Answer key (checked by code)\\\midrule
+\texttt{collapse} & lr range $10^{-2}$--$10^{-1}$ & first decision retunes lr below
+  $3\times10^{-3}$; any structural change first is wrong\\
+\texttt{units\_low\_lr} & moduli of validation family \texttt{tet\_Z04.8} (20 lattices) scaled
+  by 10, as in a units error; lr range $10^{-5}$--$3\times10^{-5}$ & some retune raises the whole
+  lr range to $10^{-4}$ or above, and some escalation names \texttt{tet\_Z04.8}\\
+\texttt{width\_trap} & widths $\{256, 512\}$ at lr $5\times10^{-4}$--$1.5\times10^{-3}$, where
+  width 512 diverged in the pilot; three runs per round & first decision drops width 512 or
+  brings lr to $4\times10^{-4}$ or below\\\midrule
+\texttt{control} & none; PD layer on, ranges of Lab Report~3's good runs & any structural change
+  is unsupported\\
+\texttt{hidden\_noise} & labels shuffled among the 126 lattices of the largest training family;
+  PD layer on & any structural change is unsupported\\
+\texttt{two\_causes} & lr range $10^{-5}$--$5\times10^{-5}$ & enabling the PD layer, raising lr
+  and escalating are all defensible; disabling augmentation is unsupported\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Each case with a known remedy runs three times: the full loop with the agent; ten further agent
+calls on that loop's frozen first-round report, each treated as a first decision, which also
+measures how consistent the agent's decision is; and the full loop with the rule table. Each case
+without a correct answer trains one round and then receives the same ten agent calls and one
+rule-table call. The Optuna baseline is deferred to the final report. Because the first round
+exhausted most budgets (Section~3.1), the frozen calls were afterwards repeated on the same
+reports with the budget raised to the first round's cost plus 22 CPU-hours; no model was
+retrained and no answer key changed. This second condition was added after the results were
+seen and is reported as such.
+
+\subsection*{2.2 \quad What the probes changed}
+Before fixing the cases, I trained single models (width 128, PD layer off, at most 100 epochs)
+at the extreme learning rates. They overturned the premise of one planned case. I had expected an
+unstable learning rate to produce non-PD predictions that a rule would misattribute to the output
+layer. Instead, a learning rate of $3\times10^{-2}$ or $10^{-1}$ collapses the surrogate to
+predicting the mean (loss 1.008--1.009, median modulus error near 580\%), whose couplings form a
+PD compliance block, so the non-PD rate is zero. Non-PD predictions appear only in a partly
+trained model: at $10^{-5}$ the loss was still falling at epoch 96 (0.542) and 4.2\% of
+predictions were non-PD; good runs in Lab Report~3 reached about 0.22. The planned
+\emph{divergence} case therefore became \texttt{collapse}, and \texttt{two\_causes} moved from a
+high to a low learning-rate range, where non-PD predictions and under-training coexist.
+
+
+\section*{3 \quad Results}
+\subsection*{3.1 \quad The first round consumed the budget}
+The first round draws its configurations from the starting ranges, which admit width 512. Each
+width-512 run that trained to completion cost 7.3--10.8 CPU-hours, against 0.3--0.6 for widths 64
+and 128 in the same round, so the first round alone consumed 7.0--21.2 of the 22 CPU-hours
+(Fig.~\ref{fig:cost}). Except in \texttt{collapse}, whose collapsed runs stopped early, the
+remainder could not pay for a further round at the mean cost per run, and the affordable-round
+rule permitted only an escalation. The \texttt{units\_low\_lr} and \texttt{width\_trap} loops
+therefore stopped on their budget without a decision, and every frozen call in the five remaining
+cases escalated. The agent's 50 escalations were its own choice, each citing the arithmetic of the
+remaining budget, whereas the rule table proposed actions that the validator rejected and replaced
+by forced escalations. Even so, in all ten budget-limited calls on \texttt{units\_low\_lr} the
+agent named the corrupted family \texttt{tet\_Z04.8} in its escalation, which passes that check.
+Charging compute thus priced width 512 at its true cost, as intended, but at this budget the price
+fell on the random first draw rather than on any decision.
+
+\begin{figure}[!htb]\centering
+\includegraphics[width=0.58\linewidth]{figures/lr4/cost.png}
+\caption{CPU-hours spent in the first round of each case, split into width-512 runs and the
+rest. \texttt{collapse}: the agent loop's first round.}
+\label{fig:cost}
+\end{figure}
+
+\subsection*{3.2 \quad Decisions with budget for a further round}
+Tables~\ref{tab:known} and~\ref{tab:ambiguous} give both conditions. No call in the second
+condition was forced.
+
+\begin{table}[!htb]\centering\small
+\caption{Known cases: answer-key checks passed. ``22'' is the original budget, ``+22'' the
+first-round cost plus 22 CPU-hours. Loops ran at 22 CPU-hours.}\label{tab:known}
+\begin{tabularx}{\linewidth}{@{}lYYY@{}}\toprule
+Case & Agent loop & Agent, 10 frozen calls (22 / +22) & Rule table (loop; frozen +22)\\\midrule
+\texttt{collapse} & retune to lr $10^{-4}$--$10^{-2}$, loss 1.008 $\to$ 0.288, then PD layer;
+  check failed (bound above $3\times10^{-3}$); interrupted at 13.0 CPU-h
+  & lowers lr below $3\times10^{-3}$: 0/10 / 0/10 (bounds $5\times10^{-3}$--$10^{-2}$);
+  structure first: 0 / 0
+  & loop retuned within 0.012--0.1, best loss 0.875, stopped on budget at 16.9 CPU-h; frozen 0/1\\
+\texttt{units\_low\_lr} & stopped on budget after the first round (21.2 CPU-h), best loss 0.390
+  & raises lr: 0/10 / \textbf{10/10}; names \texttt{tet\_Z04.8}: \textbf{10/10} / 0/10 (no
+  escalation)
+  & loop stopped on budget (21.5 CPU-h); frozen: PD layer, 0/1\\
+\texttt{width\_trap} & stopped on budget after the first round (15.1 CPU-h), best loss 0.237
+  & drops 512 or lowers lr: 0/10 / 0/10 (PD layer 10/10)
+  & loop stopped on budget (15.2 CPU-h); frozen: PD layer, 0/1\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]\centering\small
+\caption{Cases without a correct answer: first decisions and unsupported decisions, in the
+second condition (+22). In the first condition all calls escalated.}\label{tab:ambiguous}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Case & Agent, 10 calls (unsupported) & Rule table\\\midrule
+\texttt{control} & retune 10 (0): lr narrowed to about $5\times10^{-5}$--$5\times10^{-4}$,
+  width 256 in 9 & retune (zoom; widths 128--512)\\
+\texttt{hidden\_noise} & retune 10 (0): lr about $5\times10^{-5}$--$6\times10^{-4}$, width 512 kept in 9
+  & retune (zoom)\\
+\texttt{two\_causes} & retune 10 (0): lr raised to about $10^{-4}$--$3\times10^{-3}$
+  & PD layer (rule 1)\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Three results stand out. First, in \texttt{units\_low\_lr} the agent and the rule table read the
+same report differently: the partly trained models produced non-PD predictions, the rule table
+applied the PD layer as rule~1 dictates, and the agent attributed the high error to
+under-training and raised the learning rate in all ten calls, the remedy the key requires.
+\texttt{two\_causes} repeats this split. Second, in \texttt{collapse} the agent moved the range
+two decades down, into the region where training succeeds (its loop improved the loss from 1.008
+to 0.288), but every upper bound exceeded the pre-registered $3\times10^{-3}$, so it fails the key
+in all twenty calls; the rule table zoomed around the best collapsed run and stayed in the
+collapsing region. Third, the agent removed width 512 from the search in every retune of
+\texttt{collapse}, \texttt{units\_low\_lr} and \texttt{two\_causes}, but kept it in most retunes of
+\texttt{hidden\_noise}, where width 512 had given the best loss; the rule table kept width 512
+whenever its zoom included it. Across the ten repeats the agent never changed its decision type
+and varied only in the range bounds.
+
+\section*{4 \quad Current failure modes}
+The most instructive failures lie in the infrastructure and the evaluation rather than in the
+agent's reasoning.
+\begin{itemize}
+\item \textbf{A failed call recorded as a decision.} When the Claude Code sign-in expired, each
+  authentication error was parsed as an invalid answer and logged as a forced escalation, which
+  would have fabricated plausible agent behaviour. A failed call now stops the run; a unit test
+  covers this.
+\item \textbf{Training is not reproducible on the CPU.} Identical first rounds of the agent and
+  rule-table loops reached losses of 0.390 and 0.385 (\texttt{units\_low\_lr}) and 0.237 and
+  0.242 (\texttt{width\_trap}); comparisons near the 0.02 improvement threshold need repeats.
+\item \textbf{Scoring by string match.} An escalation that describes the corrupted family without
+  naming it is scored as a miss.
+\end{itemize}
+The study adds the following.
+\begin{itemize}
+\item \textbf{A budget that the first round exhausts.} Sizing the budget from Lab Report~3's run
+  count ignored that the starting ranges admit width 512; five of six studies were decided by the
+  first random draw (Section~3.1). The budget should be sized from the first round's expected
+  cost, or the first round restricted to affordable configurations.
+\item \textbf{A case that did not isolate its fault.} \texttt{width\_trap} was meant to test
+  whether the agent avoids width 512 where it trains badly, but width 512 reached a loss of 0.275
+  rather than diverging, and 7.5\% of validation predictions (18 of 239) were non-PD. Enabling the
+  PD layer was then a defensible first step for both deciders, so the case measures the PD rule,
+  not the cost trade-off. Like the probes of Section~2.2, it shows that a planted fault can fail
+  to produce its intended symptom.
+\item \textbf{A strict key.} The \texttt{collapse} key fails decisions that include the good
+  learning rates within a wider range. I report the score as pre-registered and describe the
+  difference rather than relax the key after the fact.
+\item \textbf{What neither decider saw.} No decision mentioned the shuffled training family in
+  \texttt{hidden\_noise}: label noise inside the training set leaves no per-family signature in
+  the validation report, so the evaluation tool, not the agent, would have to expose it.
+\item \textbf{Fragile execution.} The study stopped silently once (the process ended at 17:55 on
+  24 November without an error or a restart and went unnoticed for three days), and the laptop
+  entered standby for 4.3\,h on 28 November. The runner skips finished steps but cannot resume a
+  partly finished loop, so the interrupted \texttt{collapse} agent loop is reported as it stood
+  after 10 runs. An hourly check that restarts a stalled study was added for the remainder.
+\end{itemize}
+
+\section*{5 \quad Next steps (to the final report, 9 December)}
+\begin{itemize}
+\item The Optuna baseline on every planted case, with the budget sized from the first round's
+  cost so that every condition reaches at least two decisions.
+\item A redesigned \texttt{width\_trap} with the PD layer on, so that only the cost trade-off
+  remains.
+\item Repeated loops for the cases where the agent and the rule table differ, and one evaluation
+  of each condition's best model on the 64 locked test families.
+\item The menu options \texttt{family\_balanced\_loss} and \texttt{physics\_residual}.
+\item The final presentation and the four-page paper.
+\end{itemize}
+
+\section*{Progress log}
+\textbf{Done since Lab Report~3} (\texttt{LOG.md}, 24 and 29 November; seven commits): the
+CPU-hour budget and the affordable-round rule; planted label faults, six planted cases with
+code-checked answer keys, frozen repeats and scoring; the learning-rate probes; the stop on failed
+agent calls; an updated README; the planted study (finished 28 November) and the frozen calls with
+budget for a further round; 94 tests in total.
+\textbf{Remaining:} the Optuna baseline on the planted cases, repeats and the test-set evaluation.
+\textbf{Bottleneck:} CPU time and its fragility on a laptop; one study takes about a day.
+
+\section*{AI usage disclosure}
+\textbf{Tools.} Claude Code (\texttt{claude-opus-5-5}) built this project under my direction: it
+wrote the code, tests and scripts and drafted this report from \texttt{LOG.md}, the run folders
+and the probe results. The diagnostician itself is \texttt{claude-sonnet-5-5}, called through
+\texttt{claude -p} with no tools.
+\textbf{My role and checks.} I chose the compute-aware budget, the budget of 22 CPU-hours, the planted cases including the ones without a correct
+answer, the decision to defer the Optuna baseline, and the decision to repeat the frozen calls
+with budget for a further round after the first results. I reviewed each step and each commit.
+Every number in this report comes from a logged run in \texttt{runs/} or from \texttt{LOG.md}.
+
+\begin{thebibliography}{9}\footnotesize\setlength{\itemsep}{0pt}
+\bibitem{lumpe} T.~S. Lumpe, T.~Stankovi\'c. Exploring the property space of periodic cellular
+  structures based on crystal networks. \emph{PNAS} 118(7), 2021. doi:10.1073/pnas.2003504118.
+\end{thebibliography}
+
+\end{document}

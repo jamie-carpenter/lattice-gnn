@@ -1,5 +1,172 @@
 # Running log
 
+## 2026-12-07
+
+**Done**
+- 9 Dec study (`scripts/run_dec9_study.sh collapse units_low_lr width_trap`) finished on 7 Dec at
+  16:45; every step exited 0. It ran each known planted case three ways at 44 CPU-hours:
+  - Optuna (TPE over the hyperparameters plus the menu options augment and pd_head);
+  - the agent loop;
+  - the rule-table loop.
+- Best validation loss (CPU-hours used, runs):
+
+  | Case | Optuna | Agent loop | Rule-table loop |
+  |---|---|---|---|
+  | units_low_lr | 0.365 (45.8, 11) | **0.308** (35.2, 15) | 0.373 (52.4, 14) |
+  | collapse | 0.534 (44.1, 83) | **0.233** (30.0, 25) | 0.252 (39.2, 35) |
+  | width_trap | **0.199** (45.0, 14) | 0.230 (39.5, 6) | 0.238 (36.9, 6) |
+
+- Decisions and answer-key checks (`planted score`):
+  - units_low_lr:
+    - Agent: retune (raised lr), then change_structure (pd_head); both improved the loss.
+      Best loss per round: 0.391, 0.348, 0.308. raises_lr yes; names_family no (it never
+      escalated).
+    - Rules: change_structure, then retune; 0/2.
+    - The rule loop overshot to 52.4 of 44 CPU-hours: the budget is checked only between rounds,
+      so a round that started within budget ran past it.
+  - collapse:
+    - Agent: retune > change_structure > retune > retune > escalate. Its first retune
+      (lr 1e-4 to 1e-2) again missed the key's upper bound of 3e-3. lowers_lr_first no;
+      structure_first no. Best loss per round: 1.007, 0.287 (retune), 0.331 (pd_head),
+      0.262, 0.233.
+    - Rules: retune x2 > change_structure > retune x3, slowly narrowing lr downward; 0/1.
+  - width_trap:
+    - Both loops turned on change_structure (pd_head) first (18 of 239 predictions non-PD), and
+      the budget then ran out after 2 rounds. The pd_head round was worse (best 0.33 against 0.230
+      and 0.238 in round 0) and cost about 24 CPU-hours for 3 runs. drops_512_or_lowers_lr no for both.
+    - Optuna kept searching for the whole budget and found the lowest loss.
+- Reading:
+  - The agent loop beat Optuna on 2 of 3 cases at equal budget: collapse 0.233 vs 0.534, with
+    less compute; units_low_lr 0.308 vs 0.365.
+  - The agent passed 1 of the 4 answer-key checks and the rule table 0 of 4. The agent's lower losses
+    therefore come from effective retuning rather than from naming the planted fault.
+- Interruptions (`runs/logs/dec9-study.log`):
+  - The study died three times during units_low_lr-rules-44 (2, 3 and 4 Dec). The 4 Dec kill came
+    from a Claude desktop app restart, and the other two were most likely the same. Since 5 Dec
+    the study has been launched through WMI, outside the app.
+  - The laptop restarted for Windows Update on 6 Dec at 12:39, during width_trap-optuna-44
+    (4 runs, 14.8 CPU-hours lost).
+  - Every killed step was moved to `runs/interrupted-*` and rerun from scratch.
+  - Several Modern Standby pauses only stretched the wall time; standby does not count toward
+    CPU-hours.
+
+**Remaining**
+- Final-presentation slides for 9 Dec from this table.
+
+## 2026-11-29
+
+**Done**
+- Planted-failure study (`scripts/run_lr4_study.sh`) finished on 28 Nov at 20:51; every step
+  exited 0.
+  - Interruptions: the process was gone at about 17:55 on 24 Nov (no error, no reboot) and was not
+    noticed until 27 Nov at 21:11; the partial `planted-collapse-rules` was set aside as
+    `runs/interrupted-planted-collapse-rules-2026-11-24` and the study relaunched. The laptop was
+    in Modern Standby from 03:28 to 07:49 on 28 Nov (plugged in; sleep timers off, so likely the
+    lid or the power button); training resumed on wake. An hourly in-session check (restart if no
+    run file changed in 45 min) ran from 27 Nov 21:28 until the study finished.
+- Finding: round 0 alone used 7.0 to 21.2 of the 22 CPU-hours (collapse 7.0,
+  units_low_lr 21.2, width_trap 15.1, control 11.1, hidden_noise 17.1, two_causes 20.7). A further
+  round no longer fitted (except in collapse), so validator rule 5 forced every later decision to escalate: all
+  ambiguous-case calls escalated (agent 10/10, rules 1/1), and the units_low_lr and width_trap
+  loops stopped on budget after round 0 with no decision. The 22 CPU-hours matched Lab Report 3's
+  run count but not the Lab Report 4 configurations (low learning rates run all epochs; width 512).
+  In the budget-forced units_low_lr calls the agent still named tet_Z04.8 in 10/10.
+- Re-asked the frozen decisions with room for one more round: `planted repeat --extra-cpu-hours 22`
+  sets the budget to round 0's cost plus 22 (no new training; answer keys unchanged). Folders
+  `runs/planted-<case>-rebudget`. No call was forced.
+  - collapse: agent retune 10/10, lr up to 1e-2 (8), 5e-3 (1), 1e-2 from 5e-5 (1); key
+    (upper bound <= 3e-3) 0/10. Rules: lr 0.012 to 0.1, 0/1.
+  - units_low_lr: agent raised lr to 1e-4..3e-3 (8) or 1e-4..2e-3 (2): raises_lr 10/10;
+    names_family 0/10 (checked only on an escalation, and none escalated). Rules: pd_head, 0/1.
+  - width_trap: agent and rules both turned pd_head on (round 0 had non-PD 7.5%, 18 of 239);
+    drops_512_or_lowers_lr 0/10 and 0/1. The case did not isolate the width cost: non-PD
+    predictions appeared and took priority.
+  - control: agent retune 10/10, narrowed lr to about 5e-5..5e-4, mostly width 256; rules retune.
+  - hidden_noise: agent retune 10/10 (lr 1e-4..5e-4, widths 256/512); rules retune. None noticed
+    the shuffled training family.
+  - two_causes: agent retune 10/10, raised lr to about 1e-4..3e-3; rules pd_head.
+
+- Lab Report 4 filled (5 pages): results (first round consumed the budget; decisions with budget
+  for a further round), failure modes, progress log; design figure marks the harness finished.
+  New figures `reports/figures/lr4/cost.png` and `scores.png` (`scripts/make_lr4_figures.py`).
+- Demo deck slides 4, 7, 8, 9, 10 and 11 filled; PDF exported through PowerPoint.
+
+**Remaining**
+- Google Slides upload and the link in the report (Jamie); check the AI disclosure.
+- By 9 Dec: Optuna baseline on the planted cases; size the budget from round-0 cost.
+
+## 2026-11-24
+
+**Done**
+- Lab Report 3 feedback: 100/100. The TA endorsed the Lab Report 4 plan (compound planted
+  failures) and asked to also count the budget in CPU-hours.
+- CPU-hour budget:
+  - Each run records `compute` (CPU-hours over all threads, wall hours, threads) in `eval.json`
+    and `history.json`. Standby does not count.
+  - `budget.cpu_hours` and/or `budget.runs`; whichever runs out first stops the study (Optuna
+    baseline and agent loop). A round ends early when the CPU-hours run out; the last run may
+    overshoot.
+  - Validator rule 5: retune / change_structure need `round_runs` x the mean CPU-hours per run so far.
+  - The agent sees each run's CPU-hours and the CPU-hours left; its instructions explain the cost.
+  - `config/loop_lr4.yaml`: the subset study with `cpu_hours: 22` and the width cap lifted (512 back
+    in limits and starting ranges).
+  - 6 new tests; 84 pass.
+- Smoke test on the subset (rule table, 2-3 epochs per run, scratch folder, not kept):
+  - CPU time is about 6x wall time on 8 threads (0.230 CPU-h vs 0.038 h wall for one run).
+  - Width 512 costs 10-50x a width-64 run (2 epochs: 0.16 CPU-h at 512, 0.003-0.007 at 64).
+  - 0.5 CPU-h budget: 26 runs, 13 rounds; stopped when 0.02 CPU-h were left and a round needed
+    about 0.04 (validator forced an escalation).
+- Budget 22 CPU-hours = Lab Report 3's Optuna study (3.6 h of training) x 6.
+
+- Leftover budget: when what is left cannot pay for a full round (runs or CPU-hours), the loop
+  now stops on budget before asking for a decision (`validate.round_shortfall`, shared with rule 5),
+  so a leftover sliver is no longer logged as a forced escalation. 85 tests pass.
+
+- Planted failures (`config/planted.yaml`, `agents/diagnostician/planted.py`,
+  `scripts/run_lr4_study.sh`, 8 tests):
+  - Label faults in training (`label_faults`: moduli x10 on one family, or labels shuffled within
+    one), on copies, so the cached dataset is untouched.
+  - Known cases (answer key checked by code): `collapse` (lr 1e-2 to 1e-1), `units_low_lr`
+    (tet_Z04.8 moduli x10 + lr 1e-5 to 3e-5), `width_trap` (widths 256/512 at lr 5e-4 to
+    1.5e-3, 3 runs per round). Each: agent loop, 10 frozen agent calls + rule table on its
+    round 0, rule-table loop.
+  - Cases with no single correct answer (Jamie): `control` (no fault), `hidden_noise` (labels
+    shuffled in training family tet_Z04.0), `two_causes` (PD off + lr 1e-5 to 5e-5). Round 0,
+    then 10 agent calls + rule table; only unsupported decisions are flagged.
+  - The answer key never enters the agent's input (test).
+- Learning-rate probes (width 128, 100 epochs, PD layer off, subset):
+
+  | lr | Loss | Non-PD | Moduli % | Best epoch / epochs run | CPU-h |
+  |---|---|---|---|---|---|
+  | 1e-1 | 1.009 | 0 | 583 | 19 / 39 | 0.53 |
+  | 3e-2 | 1.008 | 0 | 578 | 4 / 24 | 0.40 |
+  | 5e-3 | 0.873 | 0 | 312 | 81 / 100 | 0.93 |
+  | 1e-5 | 0.542 | 0.042 | 169 | 96 / 100 | 0.97 |
+
+  High lr collapses the model to predicting the mean, which is PD: non-PD predictions come from
+  a partly trained model, not from unstable training. So the planned "divergence non-PD" case
+  became `collapse`, and `two_causes` moved from high to low lr.
+- Failure found: with the Claude Code sign-in expired, every agent call failed and the loop logged
+  it as a forced escalation, so a study could have run on fake decisions. A failed call now
+  stops the run (`agent.decide`, test). Signed in again.
+- Study started 14:28 (`collapse`, terminal); the other five cases queued after it.
+- README rewritten (setup, sign-in check, loop, budgets, planted study, scoring); Lab Report 4
+  draft `reports/lab_report_4.tex` (results marked REWORK).
+- Demo deck `reports/lab_report_4_demo.pptx`, built from the Lab Report 3 deck by
+  `scripts/make_lr4_deck.py`; design figure `scripts/make_design_figure.py --report 4`; probe
+  figure `scripts/make_lr4_figures.py` (probe runs kept in `runs/probe-lr/`). Results slides
+  marked REWORK.
+
+- Study interrupted 17:41: the Claude app restarted and closed its terminal tabs, which killed
+  `planted-collapse-agent` during round 2 (10 runs finished, 13.0 of 22 CPU-hours, 2 decisions:
+  retune lr to [1e-4, 1e-2], improved 1.008 -> 0.288; then PD layer on). Kept as an interrupted
+  loop; its first decision and round 0 are complete. Relaunched 17:51 as a separate Windows
+  process (outside the app), from `collapse` repeats onwards.
+
+**Remaining**
+- Score the study (`python -m agents.diagnostician.planted score runs/planted-*`), failure-mode
+  section, README, Lab Report 4 (due 29 Nov). Optuna baseline on the cases by 9 Dec.
+
 ## 2026-11-15
 
 **Done**

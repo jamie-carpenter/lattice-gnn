@@ -1,0 +1,307 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% Preamble of the course IEEE Overleaf template (ieee-conference-template), plus booktabs,
+% tabularx and hyperref for the tables and links.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{An LLM Diagnostician for a Lattice-Stiffness Surrogate: Agent, Rule Table and Optuna at Equal Compute}
+
+\author{\IEEEauthorblockN{Jamie Carpenter}
+\IEEEauthorblockA{\textit{AM/ME/CE 295} \\
+\textit{California Institute of Technology}\\
+Pasadena, CA, USA}
+% Add your e-mail on the next line if the course asks for it.
+}
+
+\maketitle
+
+\begin{abstract}
+A graph neural network (GNN) surrogate predicts the homogenized stiffness of periodic strut
+lattices thousands of times faster than finite-element homogenization, but it errs on lattice
+families it has not seen and can return stiffness matrices that are not positive definite (PD).
+I built a research loop in which one LLM agent reads each round's evaluation, diagnoses the
+failure and decides whether to retune the search, change the model's structure or escalate to
+a human, while deterministic code trains, evaluates, validates every decision and charges a
+CPU-hour budget. On three planted faults at 44 CPU-hours each, the agent loop reached a lower
+validation loss than Optuna in two (0.308 against 0.365 and 0.233 against 0.534) and lost in the
+third (0.230 against 0.199). It passed only one of four pre-registered checks on naming the
+planted cause, a rule table in the same loop came within training noise of it in one case, and
+each result rests on a single loop per condition.
+Code: \url{https://github.com/jamie-carpenter/lattice-gnn}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+LLM agents, graph neural networks, architected lattices, hyperparameter optimization,
+homogenization
+\end{IEEEkeywords}
+
+\section{Introduction}
+Architected strut lattices derive their stiffness from topology as much as from density: at a
+relative density of 0.01, the stretch-dominated simple cubic cell is 360 times stiffer along its
+struts than the bending-dominated body-centred cell. Lumpe and Stankovi\'c~\cite{lumpe} generated
+17,087 unique cells from crystal networks and computed the homogenized stiffness of each. Solid
+finite-element (FE) homogenization of the simplest of these cells took 61--341 CPU-seconds per
+load case on my laptop, or 12--67 days of CPU time for the catalog, whereas a trained GNN predicts
+all nine orthotropic constants for every cell in 1.3 CPU-minutes. For such a surrogate to be
+useful in design, however, it must generalize to lattice families it has not seen and return a PD
+stiffness, so that every strain stores positive energy. My default model fails on both counts: on
+67 held-out families its median modulus error is 25--39\%, and 9.5\% of its predictions are not
+PD. The goal of this project is to determine whether, at a fixed compute budget, an LLM agent that
+diagnoses why the surrogate fails reaches a lower held-out error than search without it.
+
+\textbf{Related work.} Indurkar et al.~\cite{indurkar} trained a periodic message-passing GNN on
+the same catalog, but to classify deformation mechanisms, and on a random split. Grega et
+al.~\cite{grega} predicted the full stiffness tensor with an equivariant GNN and found 30\% of
+unconstrained predictions to be non-PD, which an output layer removed; Jekel et
+al.~\cite{jekel} give such layers in general form. Among agents, Ferreira et al.~\cite{ferreira}
+found classical optimizers ahead of LLM agents in a fixed search space at equal budget, and
+Rodrigues et al.~\cite{rodrigues} traced an LLM advisor's early lead to its default starting
+configuration. Agents fared better when they read training logs between
+rounds~\cite{huai}, localized injected faults in deep-learning programs~\cite{kim}, or controlled
+training recipes within bounds~\cite{aitm}, and a physically constrained scorecard has served as
+the arbiter of agent edits to interatomic potentials~\cite{osaro}. None of these places a rule
+table and an LLM in the same loop, and none scores the agent on faults whose cause is known in
+advance.
+
+\textbf{Why an agent.} An optimizer such as Optuna~\cite{optuna} adjusts numbers within a fixed
+structure and treats structural options as unordered categories, so it cannot read a failure
+pattern and pick the remedy that addresses it. A fixed script works when one symptom has one
+cause, but here a symptom has several: non-PD predictions arise both from an unconstrained output
+layer and from a partly trained model, and a high error on one family can stem from a poor
+learning-rate range or from corrupted labels. A single prompt does not suffice either, because
+each decision depends on training runs that do not yet exist. The decision therefore needs tools,
+memory across rounds and a stopping rule, which is what an agent provides.
+
+\textbf{Contributions.} (i)~A loop in which one LLM makes the only non-deterministic decision and
+code trains, evaluates, validates and charges compute. (ii)~An evaluation that isolates the LLM:
+a rule table in the same loop and Optuna over the same options, at equal CPU-hours, on planted
+faults with pre-registered answer keys that code checks and the agent never sees. (iii)~The
+finding that the agent's gains came from reading under-training and collapse correctly, not from
+naming the planted cause, and that no search improved on the untuned surrogate when no fault was
+planted.
+
+\section{System Design}
+\begin{figure}[!t]\centering
+\includegraphics[width=\linewidth]{figures/agent_design_final.pdf}
+\caption{The research loop. Orange: the LLM agent; solid: deterministic code; dashed: human
+checkpoint. Each round, Optuna trains five models, code evaluates them and judges the previous
+decision, and the agent's next decision is validated before it is applied.}\label{fig:design}
+\end{figure}
+
+Fig.~\ref{fig:design} shows the system. The surrogate is a message-passing GNN in PyTorch
+Geometric~\cite{pyg}: nodes are joints, edges are struts carrying their length and direction
+dyad, and edges that cross the cell boundary connect to the neighbouring copy of a node, so the
+graph describes the infinite lattice. Mean and max pooling feed a head that predicts the three
+Young's and three shear moduli relative to the base material and three Poisson coupling terms.
+
+\textbf{Tools (code), and what breaks without them.} \emph{Optimizer} (Optuna, TPE): trains five
+models per round within the current ranges; without it the agent would tune values itself, worse
+and at greater cost. \emph{Train}: records each run's CPU-hours; without it no decision has an
+effect. \emph{Evaluate}: writes per-family errors and tests every predicted stiffness for PD
+through the smallest eigenvalue of its normalized $3\times3$ compliance block, with a tolerance of
+$3.6\times10^{-7}$ from single-precision rounding; without it the agent cannot tell which
+families fail and no LLM-free verdict remains. \emph{Checks}: label the previous decision
+\emph{improved} only if the next round beats it by more than the seed-to-seed spread, and stop
+the study when the remaining budget cannot pay for a round; without them the agent could
+overspend or claim noise as progress. \emph{Validator}: rejects any decision whose ranges leave
+hard limits, whose structural option is off the menu or already set, or which exceeds the budget;
+without it the agent would gain options the baselines lack.
+
+\textbf{Diagnostician (LLM).} \texttt{claude-sonnet-5-5}, called through \texttt{claude -p} with
+no tools of its own, reads the evaluation report, the optimizer history and its own decision log
+and returns JSON with one decision: \emph{retune} (new ranges), \emph{change structure} (one menu
+option, kept afterwards) or \emph{escalate} (to me). Without it the loop reduces to the optimizer
+alone, which is the ablation measured. The menu holds the PD output layer and data augmentation;
+the PD layer maps the coupling outputs through partial correlations to a correlation matrix, so
+every predicted compliance block is PD while every PD block remains reachable.
+\textbf{Human gate.} I approve structural changes and answer escalations; in the studies below
+the gate approved unattended and an escalation ended the study. A separate literature agent
+worked outside the loop, and I checked each of its page citations by hand.
+
+\textbf{Changes since Lab Report 3.} The budget now counts CPU-hours rather than runs, because a
+width-512 run costs 10--50 times a width-64 run and was previously free to choose; the agent sees
+each run's cost and the hours left. With compute charged, the width cap of 256 was lifted. A
+planted-fault harness injects faults into copies of the data and scores decisions in code, and
+the rule table now also serves as a baseline on those faults.
+
+\section{Evaluation}
+\textbf{LLM-free checks and success criterion.} Every verdict is computed in code: the PD test,
+the validator, the improvement check against the seed spread (0.02 in loss on the 2,000-lattice
+subset, where two seeds of the default model differ by 0.008--0.023), and the answer keys. The
+loss is the standardized mean squared error on validation lattices from held-out families, so
+1.0 equals predicting the mean. The agent succeeds if, at equal CPU-hours, its loop reaches a
+lower best loss than both baselines by more than the seed spread, and if its decisions pass the
+answer keys of the planted cases.
+
+\textbf{Baselines.} Both use the same tools, data split, ranges and budget. Optuna searches the
+hyperparameters and both menu options jointly from the first run. The rule table takes the
+agent's place in the same loop: if any prediction is non-PD and the PD layer is off, it enables
+the layer; otherwise it narrows each range around the best run so far. It therefore commits
+stepwise as the agent does, so a difference between the two isolates the LLM's diagnosis.
+
+\textbf{Without a planted fault, no search helped.} On the 2,000-lattice subset at 20 runs, the
+best losses were 0.225 for Optuna, 0.218 for the rule table and 0.229 for the agent, all within
+the spread of the untuned model with the PD layer (0.216 and 0.239 over two seeds). The one clear
+gain, the PD layer, which removed every non-PD prediction (from 8.8--9.2\% to zero), was found
+equally by the rule table and the agent, and it follows from a single number in the report.
+
+\textbf{Planted faults.} Each case injects a fault such that the one-line rule gives the wrong
+answer, and its answer key was committed before the case ran (Table~\ref{tab:cases}). In
+\texttt{units\_low\_lr}, a learning rate of $10^{-5}$--$3\times10^{-5}$ leaves the models partly
+trained and partly non-PD, while one validation family's moduli are scaled by ten as in a units
+error. In \texttt{collapse}, a learning rate of $10^{-2}$--$10^{-1}$ collapses every model to the
+mean, which, being PD, shows no non-PD symptom. In \texttt{width\_trap}, widths 256 and 512 at a
+learning rate where width 512 diverged in an earlier pilot test whether the agent weighs cost
+against accuracy.
+
+\begin{table}[!t]\centering\footnotesize
+\caption{Planted cases at 44 CPU-hours: best validation loss (CPU-hours used) and answer-key
+checks passed by the agent loop. Bold: lowest loss.}\label{tab:cases}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}lcccY@{}}\toprule
+Case & Optuna & Agent loop & Rule table & Agent key check\\\midrule
+\texttt{units\_low\_lr} & 0.365 (45.8) & \textbf{0.308} (35.2) & 0.373 (52.4) & raises lr: pass; names family: not tested\\
+\texttt{collapse} & 0.534 (44.1) & \textbf{0.233} (30.0) & 0.252 (39.2) & lowers lr first: fail\\
+\texttt{width\_trap} & \textbf{0.199} (45.0) & 0.230 (39.5) & 0.238 (36.9) & drops 512 or lowers
+  lr: fail\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.92\textwidth]{figures/progress.png}
+\caption{Best validation loss so far against CPU-hours charged, one study per condition and case;
+dashed: the 44 CPU-hour budget.}\label{fig:progress}
+\end{figure*}
+
+\textbf{Results.} Fig.~\ref{fig:progress} and Table~\ref{tab:cases} give the outcome. In
+\texttt{units\_low\_lr} the agent attributed the high error and the non-PD predictions to
+under-training and raised the learning rate, and then enabled the PD layer; both decisions
+improved the loss (0.391, 0.348, 0.308), whereas the rule table applied the PD layer first, as its
+rule dictates, and ended at 0.373. In \texttt{collapse} the agent moved the learning rate two
+decades down at its first decision, lowering the loss from 1.007 to 0.287 with less than a third of
+the budget, while Optuna spent its budget on 83 cheap collapsing runs and reached 0.534. Its upper
+bound of $10^{-2}$, however, exceeded the key's $3\times10^{-3}$, so it fails the check as
+pre-registered, and the rule table, narrowing downward over six decisions, ended within the
+spread of it (0.252). In \texttt{width\_trap} both loops answered the 7.5\% non-PD predictions with
+the PD layer, a round that cost about 24 CPU-hours for three runs and did not improve the loss,
+while Optuna found 0.199 at its fifth run. The agent thus beat Optuna by more than the seed spread
+in two of three cases, beat the rule table by more than the spread only in
+\texttt{units\_low\_lr}, and passed one of four key checks against none for the rule table.
+
+\textbf{Consistency.} Ten repeated calls on the same frozen report, for each of six planted cases,
+never changed the agent's decision type, and only the range bounds varied, so every key check
+scored either 10/10 or 0/10. In the three cases without a correct answer, including one with
+shuffled labels in the largest training family, no call made an unsupported structural change,
+but neither the agent nor the rule table noticed the shuffled family, because label noise inside
+the training set leaves no per-family signature in the validation report.
+
+\textbf{Where it broke, and the checks added.} When the Claude Code sign-in expired, each
+authentication error was parsed as an invalid answer and logged as a forced escalation, which
+would have fabricated plausible agent behaviour; a failed call now stops the run, and a unit test
+covers it. A budget of 22 CPU-hours, sized from the earlier run count, was consumed by the first
+random round (7.0--21.2 CPU-hours, driven by width-512 runs of 7--11 CPU-hours each), so five of six
+cases were decided by the draw rather than by any decision; the budget was therefore doubled to
+44 CPU-hours, so that each loop can afford further rounds. Because the budget is checked
+only between rounds, the rule-table loop overshot to 52.4 CPU-hours. The studies took seven to
+eight days of laptop wall time, were killed four times by application restarts and an operating
+system update, and are now launched outside the application under an hourly watchdog.
+\textbf{The human must stay in the loop} to set the answer keys and thresholds before any run,
+to approve structural changes, to answer escalations, to unlock the test families once, and to
+audit the agent's evidence text, which code does not check and which twice contained arithmetic
+slips.
+
+\section{Impact \& Limitations}
+\textbf{Impact.} The loop replaced ad hoc tuning with an auditable record: each decision carries
+its evidence, a code verdict and its compute cost, and the rule table shows which of them a single
+threshold would also have made. It also clarified where the surrogate's errors come from. The PD
+layer removed every non-PD prediction without raising the loss in any of our runs, while the
+remaining error on unseen families was not reduced by any tuning within the menu, which was the
+agent's own reading when it escalated in the unplanted study. The surrogate itself
+remains the research payoff: once trained in about ten CPU-hours, it screens the full catalog in
+minutes instead of weeks of FE.
+
+\textbf{What it cannot do, or does unreliably.} The agent rarely named the planted cause, and its
+lower losses came from effective retuning rather than from diagnosis. It chased a secondary symptom
+in \texttt{width\_trap}, and it cannot see faults that leave no trace in the validation report.
+Each condition ran once per case on a 2,000-lattice subset, CPU training is not bit-reproducible
+(identical first rounds differed by up to 0.024), and the 64 locked test families were never
+evaluated, so leads below 0.02 are unresolved. The answer keys are strict and partly scored by
+string match. Two planned menu options, a family-balanced loss and a physics residual, were not
+built, which leaves the agent few structural choices.
+
+\textbf{Cost.} Each decision took 11--13\,s and about US\$0.06--0.07, so the LLM cost of a study is
+below one dollar, against about 40 CPU-hours of training; compute, not the LLM, limits the method.
+
+\textbf{Next steps.} First, repeat the loops on \texttt{units\_low\_lr} and \texttt{collapse} and
+evaluate each condition's best model once on the locked test families, so that the agent's lead
+can be separated from training noise. Second, redesign \texttt{width\_trap} with the PD layer on,
+so that only the cost trade-off remains, and add the family-balanced loss to the menu.
+
+\section{Conclusion}
+A GNN surrogate for the stiffness of strut lattices fails on unseen families and can return
+non-PD stiffness. I placed one LLM diagnostician in a loop of deterministic tools and compared it,
+at equal CPU-hours, with Optuna and with a rule table in the same loop. On planted faults, the
+agent reached a lower loss than Optuna in two of three cases, by reading under-training and
+collapse correctly, but it named the planted cause in only one of four checks, and without a
+planted fault no search improved on the untuned surrogate.
+
+\begin{thebibliography}{00}
+\bibitem{lumpe} T.~S. Lumpe and T.~Stankovi\'c, ``Exploring the property space of periodic
+cellular structures based on crystal networks,'' \textit{Proc. Natl. Acad. Sci. USA}, vol.~118,
+no.~7, Art.~no.~e2003504118, 2021, doi: 10.1073/pnas.2003504118.
+\bibitem{indurkar} P.~P. Indurkar, S.~Karlapati, A.~J.~D. Shaikeea, and V.~S. Deshpande,
+``Predicting deformation mechanisms in architected metamaterials using GNN,''
+arXiv:2202.09427v2, 2022.
+\bibitem{grega} I.~Grega, I.~Batatia, G.~Cs\'anyi, S.~Karlapati, and V.~S. Deshpande,
+``Energy-conserving equivariant GNN for elasticity of lattice architected metamaterials,'' in
+\textit{Proc. ICLR}, 2024, arXiv:2401.16914v2.
+\bibitem{jekel} C.~F. Jekel, K.~E. Swartz, D.~A. White, D.~A. Tortorelli, and S.~E. Watts,
+``Neural network layers for prediction of positive definite elastic stiffness tensors,''
+arXiv:2203.13938v1, 2022.
+\bibitem{ferreira} F.~Ferreira, L.~Wobbe, A.~Krishnakumar, F.~Hutter, and A.~Zela, ``Can LLMs beat
+classical hyperparameter optimization algorithms? A study on autoresearch,''
+arXiv:2603.24647v5, 2026.
+\bibitem{rodrigues} Rodrigues, Vas, DCosta, and Prabhakaran, ``When is an LLM worth it for
+hyperparameter optimization? A budget-matched study on tabular data finds the warm-start is a
+default configuration, not the model,'' arXiv:2606.21641, 2026.
+\bibitem{huai} T.~Huai, T.~Fan, X.~Chen, \textit{et al.}, ``AgentHPOBench: A benchmark for
+evaluating LLM agents as sequential hyperparameter optimizers,'' arXiv:2607.29626, 2026.
+\bibitem{kim} J.~Kim, N.~Humbatova, G.~Jahangirova, S.~Yoo, and P.~Tonella, ``Fault localisation
+and repair for DL systems: An empirical study with LLMs,'' arXiv:2506.03396, 2025.
+\bibitem{aitm} A.~Rao and N.~K. Advani, ``AI Training Manager: Bounded closed-loop control of
+adaptive training recipes,'' arXiv:2606.29871, 2026.
+\bibitem{osaro} E.~Osaro, S.~Adhikari, S.~Zavitsanou, K.~Parker, and D.~Rocca, ``MLIPilot:
+LLM-driven auto-research for machine-learned interatomic potentials,'' arXiv:2605.30889v1, 2026.
+\bibitem{optuna} T.~Akiba, S.~Sano, T.~Yanase, T.~Ohta, and M.~Koyama, ``Optuna: A
+next-generation hyperparameter optimization framework,'' in \textit{Proc. 25th ACM SIGKDD Int.
+Conf. Knowl. Discov. Data Min.}, 2019, pp.~2623--2631.
+\bibitem{pyg} M.~Fey and J.~E. Lenssen, ``Fast graph representation learning with PyTorch
+Geometric,'' in \textit{ICLR Workshop Represent. Learn. Graphs Manifolds}, 2019.
+\end{thebibliography}
+
+\section*{AI Usage Disclosure}
+Claude Code (\texttt{claude-opus-5-5}) built this project under my direction: it wrote the code,
+tests and figure scripts, and drafted this paper and the earlier lab reports from the running
+log, the run folders and those reports. The diagnostician inside the loop is
+\texttt{claude-sonnet-5-5}, called through \texttt{claude -p} without tools, and a Claude Code
+literature subagent searched for related work. I made the design decisions, including the
+compute budget, the planted cases and their answer keys, the thresholds and the baselines,
+reviewed each step and each commit, read every cited paper, and checked that every number in this
+paper comes from a logged run or the running log.
+
+\section*{Code}
+GitHub repository: \url{https://github.com/jamie-carpenter/lattice-gnn}.
+
+\end{document}
