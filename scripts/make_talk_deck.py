@@ -124,6 +124,18 @@ def stat(slide, x, y, w, big, label, color=ORANGE, big_size=40, label_size=14, n
     text(slide, x, y + 0.78, w, 1.0, [label], size=label_size, color=INK)
 
 
+def takeaway(slide, t, y=6.35):
+    """One-line takeaway bar at the foot of a content slide (style of the group-meeting deck)."""
+    x, w, h = M + 1.0, W - 2 * M - 2.0, 0.5
+    card(slide, x, y, w, h, fill=DARK, name="Takeaway bar")
+    text(slide, x + 0.2, y, w - 0.4, h, [t], size=16, color=WHITE, align=PP_ALIGN.CENTER,
+         anchor=MSO_ANCHOR.MIDDLE, name="Takeaway")
+
+
+def credit(slide, t):
+    text(slide, M, 6.95, W - 2 * M - 1.0, 0.3, [t], size=10, color=MUTED, name="Credits")
+
+
 def notes(slide, t):
     slide.notes_slide.notes_text_frame.text = t
 
@@ -165,32 +177,84 @@ def s1_title(prs):
 
 def s2_lattices(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "Shape, not just density, sets lattice stiffness")
-    picture(s, FIG / "slide2_stiffness.png", M, 1.3, 8.55, 5.75, name="Stiffness vs density")
-    x = 9.45
-    stat(s, x, 1.55, 3.4, "364×", "stiffness spread among four cells at the same relative "
-         "density (ρ̄ = 0.01)", big_size=54)
-    card_text(s, x, 3.6, 3.4, 1.45, "Connectivity is not enough",
-              ["A cell with Z = 4 struts per joint is stiffer than one with Z = 12."])
-    text(s, x, 6.55, 3.4, 0.5, ["Data: Lumpe & Stanković unit-cell catalog, 17,222 cells"],
-         size=11, color=MUTED)
-    number(s, 2)
-    notes(s, "Lattices are repeating unit cells of struts. Classical scaling says stiffness goes with "
-             "density, linearly if struts stretch and quadratically if they bend. At one density, 1%, "
-             "these four catalog cells differ by 364 times. Connectivity, the number of struts per "
-             "joint, does not order them: Z = 4 is stiffer than Z = 12. So stiffness depends on the "
-             "whole shape, which is why we need simulation or a model of it. (1:00)")
+    title(s, "Stiffness of lattices: stretching vs bending")
+    picture(s, FIG / "slide2_stiffness.png", M, 1.2, 8.3, 5.0, name="Stiffness vs density")
+    x, w = 9.25, W - M - 9.25
+    text(s, x, 1.45, w, 0.4, ["Scaling law"], size=16, bold=True, name="Scaling heading")
+    text(s, x, 1.9, w, 0.6, [[("E*/Eₛ = C ρ̄ ⁿ", {"font": HEAD, "size": 26})]], name="Scaling law")
+    text(s, x, 2.6, w, 1.2,
+         [[("n = 1", {"bold": True}), (": struts stretch (stiffer)", {})],
+          [("n = 2", {"bold": True}), (": struts bend (more compliant)", {})],
+          [("C", {"bold": True, "italic": True}), (": set by the cell geometry", {})]],
+         size=15, space=4, name="Exponents")
+    text(s, x, 4.05, w, 0.4, ["Four catalog cells at ρ̄ = 0.01"], size=16, bold=True,
+         name="Cells heading")
+    text(s, x, 4.5, w, 1.5,
+         ["Connectivity Z (struts per joint) does not order them: Z = 4 is stiffer than Z = 12, "
+          "and Z = 8 is the softest."], size=15, name="Cells text")
+    takeaway(s, "At the same density, four cells differ 360× in stiffness: shape matters")
+    credit(s, "Data: Lumpe & Stanković unit-cell catalog, 17,222 cells")
+    number(s, len(prs.slides))
+    notes(s, "Classical scaling says stiffness goes with density, linearly if struts stretch and "
+             "quadratically if they bend. At one density, 1%, these four cells from our catalog differ "
+             "by about 360 times. Connectivity, the number of struts per joint, does not order them: Z = 4 "
+             "is stiffer than Z = 12. So stiffness depends on the whole shape, which is why we need "
+             "simulation or a model of it. (0:45)")
+
+
+INTRO = FIG / "intro"
+
+
+def s1b_what_is(prs):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    title(s, "What is a lattice?")
+    text(s, M, 1.3, W - 2 * M, 1.0,
+         [[("A lattice is a solid made of an interconnected network of struts or plates that form the "
+            "edges and faces of repeating cells.", {})],
+          [("Also called a ", {}), ("cellular solid", {"bold": True}), (", an ", {}),
+           ("architected material", {"bold": True}), (" or a ", {}),
+           ("mechanical metamaterial", {"bold": True}), (".", {})]],
+         size=18, space=8, name="Definition")
+    cols = [("Natural", "bone_gibson_ashby.png", "Cancellous bone", "irregular cells"),
+            ("Stochastic", "foam_gibson_ashby.png", "Open-cell foam", "random cells; struts bend"),
+            ("Periodic", "octet_deshpande2001.jpeg", "Octet-truss lattice",
+             "one repeating cell; struts stretch"),
+            ("Architected", "graded_maskery2017.png", "Graded lattice (3D printed)",
+             "density varies through the part")]
+    gap = 0.3
+    cw = (W - 2 * M - 3 * gap) / 4
+    for i, (head, img, name, desc) in enumerate(cols):
+        x = M + i * (cw + gap)
+        text(s, x, 2.5, cw, 0.35, [head], size=16, bold=True, align=PP_ALIGN.CENTER,
+             name=f"{head} heading")
+        picture(s, INTRO / img, x, 2.95, cw, 2.15, name=f"{head} image")
+        text(s, x, 5.2, cw, 0.6, [[(name, {"bold": True})], desc], size=14, space=2,
+             align=PP_ALIGN.CENTER, name=f"{head} caption")
+    takeaway(s, "Stiffness is set by the parent material, the relative density ρ̄ and the cell shape",
+             y=6.15)
+    credit(s, "Images: bone, foam – Gibson & Ashby (1997); octet truss – Deshpande et al. (2001); "
+              "graded lattice – Maskery et al. (2017)")
+    number(s, len(prs.slides))
+    notes(s, "First, what a lattice is: a solid made of a connected network of struts or plates, "
+             "repeated cell after cell. The older literature calls these cellular solids; today they "
+             "are often called architected materials or mechanical metamaterials, and the line "
+             "between the terms is blurry. Nature uses them, as in bone, and foams are the random "
+             "version. With 3D printing we can design the cell, periodic like this octet truss, or "
+             "graded through the part. Their stiffness depends on three things: the solid they are "
+             "made of, the relative density (the fraction of the volume that is solid), and the shape "
+             "of the cell. The next slide shows how much the shape matters. (0:40)")
 
 
 def s3_surrogate(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "A surrogate answers many questions for one training cost")
-    picture(s, FIG / "slide3_network.png", M, 1.2, W - 2 * M, 3.95, name="Surrogate schematic")
-    text(s, M, 5.2, W - 2 * M, 0.35,
-         [[("It is a graph neural network, because a lattice is nodes and struts. Training settings "
+    title(s, "The surrogate: a graph neural network")
+    picture(s, FIG / "slide3_network.png", M, 1.1, W - 2 * M, 3.5, name="Surrogate schematic")
+    text(s, M, 4.65, W - 2 * M, 0.35,
+         [[("A lattice is nodes and struts, so the model is a graph network. Training settings "
             "such as learning rate, batch size and depth are what the search tunes later.",
             {"italic": True})]], size=13, color=MUTED)
-    cw, gap, y, h = (W - 2 * M - 0.6) / 3, 0.3, 5.7, 1.4
+    takeaway(s, "Train once, then answer many questions about the catalog in minutes")
+    cw, gap, y, h = (W - 2 * M - 0.6) / 3, 0.3, 5.07, 1.13
     card_text(s, M, y, cw, h, "Simulation (finite elements)",
               ["61–341 CPU-s per cell and load case", "12–67 days per load case; six needed"])
     card_text(s, M + cw + gap, y, cw, h, "Surrogate",
@@ -198,7 +262,7 @@ def s3_surrogate(prs):
               line=BLUE)
     card_text(s, M + 2 * (cw + gap), y, cw, h, "Payoff",
               ["screening, density sweeps, optimization", "and inverse design; it gives gradients"])
-    number(s, 3)
+    number(s, len(prs.slides))
     notes(s, "The surrogate is a neural network trained on simulation results that stands in for "
              "them. A graph neural network, because a lattice is a graph: joints are nodes, struts "
              "are edges, and messages pass along struts. Simulation costs 61 to 341 CPU-seconds per "
@@ -212,29 +276,26 @@ def s3_surrogate(prs):
 
 def s4_error(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "On unseen lattice families, the surrogate errs by about 30%")
-    picture(s, FIG / "slide4_parity.png", M, 1.25, 5.7, 5.85, name="Parity plot")
-    x, w = 6.75, W - M - 6.75
-    text(s, x, 1.45, w, 0.9,
+    title(s, "Measuring error on unseen lattice families")
+    picture(s, FIG / "slide4_parity.png", M, 1.15, 5.4, 5.05, name="Parity plot")
+    x, w = 6.5, W - M - 6.5
+    text(s, x, 1.35, w, 0.9,
          [[("Test on unseen families. ", {"bold": True}),
            ("A family is a crystal system plus connectivity; 325 train, 67 validate, 64 test.", {})]],
-         size=15)
-    rows = [("27%", "median error in Ex on the 67 validation families (25–39% across the six "
-                    "moduli)"),
-            ("9.5%", "predictions that are not positive-definite: physically impossible stiffness "
-                     "(194 of 2,032)"),
-            ("1.0", "loss of a model that always guesses the average; the loss is the standardized "
-                    "mean-squared error over the nine outputs")]
-    for i, (big, label) in enumerate(rows):
-        y = 2.55 + i * 1.25
-        text(s, x, y, 1.65, 0.8, [big], size=36, font=HEAD, bold=True, color=ORANGE,
-             name=f"Stat {i + 1}")
-        text(s, x + 1.8, y + 0.08, w - 1.8, 1.1, [label], size=15)
-    text(s, x, 6.35, w, 0.7,
-         ["Our own baseline; nothing comparable is published for this catalog. The agent studies "
-          "use a 2,000-lattice subset, so their losses (≈0.2–0.5) are on a different scale."],
-         size=11, color=MUTED)
-    number(s, 4)
+         size=15, name="Split")
+    rows = [("Median modulus error", "27% in Ex on the 67 validation families; 25–39% across the "
+                                     "six moduli"),
+            ("Physically invalid predictions", "9.5% (194 of 2,032) are not positive-definite: "
+                                               "a stiffness no real material can have"),
+            ("Loss", "standardized mean-squared error over the nine outputs; 1.0 = always "
+                     "guessing the average")]
+    for i, (head, body) in enumerate(rows):
+        text(s, x, 2.45 + i * 1.2, w, 1.1, [[(head, {"bold": True})], body], size=15, space=2,
+             name=f"Error measure {i + 1}")
+    takeaway(s, "Our baseline: about 30% median error on families never seen in training")
+    credit(s, "Our own baseline; nothing comparable is published for this catalog. The agent studies "
+              "use a 2,000-lattice subset, so their losses (≈0.2–0.5) are on a different scale.")
+    number(s, len(prs.slides))
     notes(s, "We test on families the model never saw in training. Two error measures: the loss, a "
              "standardized mean-squared error where 1.0 means guessing the average, and the median "
              "percent error in each modulus, 27% for Ex. And a physics check: 9.5% of predictions "
@@ -244,13 +305,14 @@ def s4_error(prs):
 
 def s5_question(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "Can an AI agent read the errors and decide better than search?")
-    picture(s, FIG / "slide5_views.png", M, 1.3, W - 2 * M, 4.9, name="What each decider sees")
-    text(s, M, 6.35, W - 2 * M, 0.7,
+    title(s, "Research question")
+    picture(s, FIG / "slide5_views.png", M, 1.15, W - 2 * M, 4.5, name="What each decider sees")
+    takeaway(s, "Can an AI agent read the errors and decide better than search on the same budget?")
+    text(s, M, 5.7, W - 2 * M, 0.6,
          [[("Optuna searches ", {"bold": True}),
            ("learning rate, weight decay, width 64–512, depth 2–6, batch size and two "
             "switches (augmentation, PD layer), within the same CPU-hour budget.", {})]], size=15)
-    number(s, 5)
+    number(s, len(prs.slides))
     notes(s, "The question: can an AI agent do the read-the-errors-and-decide step better than "
              "automated search on the same CPU-hour budget? Optuna, the standard optimizer, sees only "
              "settings and a score; it never asks why a run failed. The agent reads the full "
@@ -259,9 +321,10 @@ def s5_question(prs):
 
 def s5b_symptoms(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "Why it is hard: one symptom, several causes")
-    picture(s, FIG / "slide5_symptoms.png", M, 1.25, W - 2 * M, 5.85, name="Symptoms and causes")
-    number(s, 6)
+    title(s, "Why diagnosis is hard")
+    picture(s, FIG / "slide5_symptoms.png", M, 1.15, W - 2 * M, 5.05, name="Symptoms and causes")
+    takeaway(s, "One symptom, several causes, each with a different fix")
+    number(s, len(prs.slides))
     notes(s, "Why it is hard: a symptom has several causes, each with a different fix. Non-PD "
              "predictions can come from an unconstrained output layer or from under-training. High "
              "error on one family can be a poor learning rate, corrupted labels such as a units "
@@ -271,9 +334,10 @@ def s5b_symptoms(prs):
 
 def s6_system(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "One AI decision per round; everything else is code")
-    picture(s, FIG / "slide6_system.png", M, 1.15, W - 2 * M, 6.0, name="System diagram")
-    number(s, 7)
+    title(s, "System overview")
+    picture(s, FIG / "slide6_system.png", M, 1.1, W - 2 * M, 5.15, name="System diagram")
+    takeaway(s, "One AI decision per round (retune, change structure or escalate); the rest is code")
+    number(s, len(prs.slides))
     notes(s, "The system. Each round Optuna trains five models, code evaluates and checks them, and "
              "the AI diagnostician makes one decision: retune, change structure, or escalate. A "
              "validator checks it and a human approves structural changes. A separate literature "
@@ -283,9 +347,10 @@ def s6_system(prs):
 
 def s7_checks(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "Every decision is checked, and so is the agent")
-    picture(s, FIG / "slide7_checks.png", M, 1.25, W - 2 * M, 5.85, name="Checks timeline")
-    number(s, 8)
+    title(s, "Keeping the agent honest")
+    picture(s, FIG / "slide7_checks.png", M, 1.15, W - 2 * M, 5.05, name="Checks timeline")
+    takeaway(s, "Every decision is checked by code or a human, and the agent itself is tested")
+    number(s, len(prs.slides))
     notes(s, "Before a decision is applied, code checks its format, the allowed ranges and menu, "
              "repeats of failed options, the budget and a cap of three structural changes, and a "
              "human approves structural changes. After the next round, it only counts as improved "
@@ -295,15 +360,19 @@ def s7_checks(prs):
 
 def s8_budget(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "Lesson 1: the budget must charge real cost")
-    picture(s, FIG / "slide8_pilot.png", M, 1.3, 8.7, 5.7, name="Pilot run times")
-    x, w = 9.6, W - M - 9.6
-    stat(s, x, 1.55, w, "6 days", "for a pilot with a budget of 20 runs, whatever each run cost",
-         big_size=40)
-    stat(s, x, 3.15, w, "4 of 5", "width-512 runs trained badly, at 11–20 h each", big_size=40)
-    card_text(s, x, 4.95, w, 1.3, "Fix",
-              ["budget in CPU-hours; the agent sees each run’s cost"], fill=WHITE, line=BLUE)
-    number(s, 9)
+    title(s, "Lesson 1: the run budget")
+    picture(s, FIG / "slide8_pilot.png", M, 1.15, 8.5, 5.05, name="Pilot run times")
+    x, w = 9.35, W - M - 9.35
+    text(s, x, 1.4, w, 0.4, ["Lab Report 3 pilot"], size=16, bold=True, name="Pilot heading")
+    text(s, x, 1.85, w, 2.4,
+         ["Budget of 20 runs, whatever each run cost",
+          "The agent opened width 512: runs of 11–20 h each, 4 of 5 trained badly",
+          "The pilot took six days"], size=15, space=8, name="Pilot facts")
+    card_text(s, x, 4.0, w, 1.45, "Fix",
+              ["budget in CPU-hours; the agent sees each run’s cost; standby does not count"],
+              fill=WHITE, line=INK)
+    takeaway(s, "The budget must charge real cost")
+    number(s, len(prs.slides))
     notes(s, "Lesson one. The first pilot had a budget of 20 runs, so a 20-hour run cost the same as "
              "a 40-minute one. The agent opened width 512, four of five of those runs trained badly, "
              "and the pilot took six days. Now the budget is CPU-hours, the agent sees each run's "
@@ -312,9 +381,10 @@ def s8_budget(prs):
 
 def s9_fair(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "A fair test: planted faults, three deciders, same budget")
-    picture(s, FIG / "slide9_fairtest.png", M, 1.2, W - 2 * M, 5.9, name="Fair test design")
-    number(s, 10)
+    title(s, "Planted-fault test")
+    picture(s, FIG / "slide9_fairtest.png", M, 1.1, W - 2 * M, 5.1, name="Fair test design")
+    takeaway(s, "Three deciders, same start, same 44 CPU-hour budget; answer keys written in advance")
+    number(s, len(prs.slides))
     notes(s, "To score decisions we need to know the right answer, so I planted faults with answer "
              "keys written in advance: a learning rate so high training collapses; a units error plus "
              "a learning rate too low; and a width trap. Optuna alone, the agent loop and a rule-table "
@@ -323,17 +393,20 @@ def s9_fair(prs):
 
 def s10_results(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    title(s, "A better tuner, not yet a reliable diagnostician")
-    picture(s, FIG / "slide10_results.png", M, 1.2, W - 2 * M, 4.45, name="Results")
-    cw, gap, y = (W - 2 * M - 0.6) / 3, 0.3, 5.85
-    for i, (big, label, col) in enumerate([
-            ("2 of 3", "cases with lower loss than Optuna alone", ORANGE),
-            ("1 of 4", "answer-key checks passed (rule table: 0)", ORANGE),
-            ("10 / 10", "repeated calls gave the same decision type", MUTED)]):
-        x = M + i * (cw + gap)
-        text(s, x, y, 1.75, 0.8, [big], size=32, font=HEAD, bold=True, color=col, name=f"Stat {i + 1}")
-        text(s, x + 1.85, y + 0.1, cw - 1.85, 1.0, [label], size=15)
-    number(s, 11)
+    title(s, "Results")
+    picture(s, FIG / "slide10_results.png", M, 1.05, W - 2 * M, 3.95, name="Results")
+    text(s, M, 5.08, W - 2 * M, 1.2,
+         [[("Loss: ", {"bold": True}),
+           ("lower than Optuna in 2 of 3 cases (collapse 0.233 vs 0.534; units 0.308 vs 0.406); "
+            "lost the width trap (0.230 vs 0.199).", {})],
+          [("Diagnosis: ", {"bold": True}),
+           ("passed 1 of 4 answer-key checks (rule table 0 of 4), so the pre-registered criterion "
+            "was not met.", {})],
+          [("Consistency: ", {"bold": True}),
+           ("same decision type in 10 of 10 repeated calls.", {})]],
+         size=15, space=4, name="Results summary")
+    takeaway(s, "A better tuner than plain search, not yet a reliable diagnostician")
+    number(s, len(prs.slides))
     notes(s, "Results, counting only runs within the 44 CPU-hour budget. The agent loop reached a "
              "lower loss than Optuna in two of three cases: 0.233 against 0.534 for collapse, and "
              "0.308 against 0.406 for the units case, where Optuna never beat its first run in "
@@ -347,13 +420,14 @@ def s10_results(prs):
 def s11_humans(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     title(s, "What broke, and where humans stay")
-    picture(s, FIG / "slide11_failure.png", M, 1.2, W - 2 * M, 3.2, name="Expired sign-in failure")
-    picture(s, FIG / "slide11_cost.png", M, 4.5, 7.3, 2.6, align="left", name="AI cost vs training")
+    picture(s, FIG / "slide11_failure.png", M, 1.1, W - 2 * M, 2.85, name="Expired sign-in failure")
+    picture(s, FIG / "slide11_cost.png", M, 4.0, 7.3, 2.25, align="left", name="AI cost vs training")
     x, w = 8.3, W - M - 8.3
-    card_text(s, x, 4.95, w, 1.75, "Humans stay at the gates",
+    takeaway(s, "A failed AI call now stops the run; humans keep the gates")
+    card_text(s, x, 4.3, w, 1.6, "Humans stay at the gates",
               ["write the answer keys", "approve structural changes", "read the agent’s reasoning"],
               fill=WHITE, line=INK)
-    number(s, 12)
+    number(s, len(prs.slides))
     notes(s, "What broke: when the sign-in to the AI service expired, every call failed and the loop "
              "logged the errors as escalations, so a study could have run on decisions the AI never "
              "made. Now a failed call stops the run. Humans still write the answer keys, approve "
@@ -380,7 +454,7 @@ def s12_conclusion(prs):
            ("fast, checked surrogates to predict how manufacturing defects knock down lattice "
             "stiffness", {})]], size=16, name="Outlook")
     picture(s, FIG / "slide12_defects.png", M + 0.2, 3.42, W - 2 * M - 0.4, 3.45, name="Defects")
-    number(s, 13, dark=True)
+    number(s, len(prs.slides), dark=True)
     notes(s, "To conclude: an LLM can be an effective adaptive controller of the search without "
              "yet being a reliable diagnostician. It beat plain search when the report pointed to a "
              "training problem, but it did not name the planted causes. What made the comparison "
@@ -498,7 +572,7 @@ def b4_nofault(prs):
 def main() -> None:
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(W), Inches(H)
-    for build in (s1_title, s2_lattices, s3_surrogate, s4_error, s5_question, s5b_symptoms,
+    for build in (s1_title, s1b_what_is, s2_lattices, s3_surrogate, s4_error, s5_question, s5b_symptoms,
                   s6_system, s7_checks, s8_budget, s9_fair, s10_results, s11_humans,
                   s12_conclusion, b1_cost, b2_rules, b3_planted, b4_nofault):
         build(prs)

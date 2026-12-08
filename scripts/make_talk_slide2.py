@@ -145,7 +145,7 @@ def main():
     xa = 0.0078
     ax.annotate("", xy=(xa, picks[0][4]), xytext=(xa, picks[-1][4]),
                 arrowprops=dict(arrowstyle="<->", color=INK, lw=1.1, shrinkA=0, shrinkB=0))
-    ax.text(xa * 0.88, np.sqrt(picks[0][4] * picks[-1][4]), f"{spread:.0f}×\nat the same\ndensity",
+    ax.text(xa * 0.88, np.sqrt(picks[0][4] * picks[-1][4]), f"{round(spread, -1):.0f}×\nat the same\ndensity",
             ha="right", va="center", fontsize=12, color=INK)
     # Key in the empty lower right.
     key = "\n".join(f"{k}   Z = {z:g}:   $E_x/E_s$ = {sci(e)}" for k, n, lab, z, e in picks)
