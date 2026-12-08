@@ -58,7 +58,7 @@ load case on my laptop, or 12--67 days of CPU time for one load case across the 
 times that for the full orthotropic tensor, whereas a trained GNN predicts
 all nine orthotropic constants for every cell in 1.3 CPU-minutes. For such a surrogate to be
 useful in design, however, it must generalize to lattice families it has not seen and return a PD
-stiffness, so that every strain stores positive energy. My default model fails on both counts: on
+stiffness, so that every nonzero strain stores positive energy. My default model fails on both counts: on
 67 held-out families its median modulus error is 25--39\%, and 9.5\% of its predictions are not
 PD. The goal of this project is to determine whether, at a fixed compute budget, an LLM agent that
 diagnoses why the surrogate fails reaches a lower held-out error than search without it.
@@ -79,8 +79,9 @@ advance.
 
 \textbf{Why an agent.} An optimizer such as Optuna~\cite{optuna} adjusts numbers within a fixed
 structure and treats structural options as unordered categories, so it cannot read a failure
-pattern and pick the remedy that addresses it. A fixed script works when one symptom has one
-cause, but here a symptom has several: non-PD predictions arise both from an unconstrained output
+pattern and pick the remedy that addresses it. A rule-based controller is effective when
+symptoms map unambiguously to remedies, but becomes harder to design when several faults produce
+similar symptoms, as here: non-PD predictions arise both from an unconstrained output
 layer and from a partly trained model, and a high error on one family can stem from a poor
 learning-rate range or from corrupted labels. A single prompt does not suffice either, because
 each decision depends on training runs that do not yet exist. The decision therefore needs tools,
@@ -97,7 +98,7 @@ planted.
 
 \section{System Design}
 \begin{figure}[!t]\centering
-\includegraphics[width=\linewidth]{figures/agent_design_final.pdf}
+\includegraphics[width=\linewidth]{figures/agent_design_paper.pdf}
 \caption{The research loop. Orange: the LLM agent; solid: deterministic code; dashed: human
 checkpoint. Each round, Optuna trains five models, code evaluates them and judges the previous
 decision, and the agent's next decision is validated before it is applied.}\label{fig:design}
@@ -131,11 +132,18 @@ alone, which is the ablation measured. The menu holds the PD output layer and da
 the PD layer maps the three coupling outputs $a_{ij}$ to partial correlations $r_{ij}=\tanh a_{ij}$
 and builds the normalized block $(1-\epsilon)R+\epsilon I$, $\epsilon=10^{-5}$, from the
 correlation matrix $R$ with $R_{01}=r_{01}$, $R_{02}=r_{02}$ and
-$R_{12}=r_{01}r_{02}+\sqrt{(1-r_{01}^2)(1-r_{02}^2)}\,r_{12}$, so every prediction is PD while
-every PD block remains reachable.
+$R_{12}=r_{01}r_{02}+\sqrt{(1-r_{01}^2)(1-r_{02}^2)}\,r_{12}$. The partial correlations span
+the PD correlation matrices, and the regularization imposes a smallest eigenvalue of $\epsilon$
+for numerical stability, far below the smallest in the labels ($3\times10^{-4}$).
 \textbf{Human gate.} I approve structural changes and answer escalations; in the studies below
 the gate approved unattended and an escalation ended the study. A separate literature agent
 worked outside the loop, and I checked each of its page citations by hand.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.92\textwidth]{figures/progress.png}
+\caption{Best validation loss so far against CPU-hours charged, one study per condition and case;
+dashed: the 44 CPU-hour budget.}\label{fig:progress}
+\end{figure*}
 
 \textbf{Changes since Lab Report 3.} The budget now counts CPU-hours rather than runs, because a
 width-512 run costs 10--50 times a width-64 run and was previously free to choose; the agent sees
@@ -179,13 +187,13 @@ learning rate where width 512 diverged in an earlier pilot test whether the agen
 against accuracy.
 
 \begin{table}[!t]\centering\footnotesize
-\caption{Planted cases with a 44 CPU-hour budget: best validation loss (CPU-hours used) and the
-agent loop's answer-key checks. Bold: lowest loss. Optuna's \texttt{units\_low\_lr} best came
-after 44 CPU-hours; within budget it was 0.406.}\label{tab:cases}
+\caption{Planted cases: best validation loss within the 44 CPU-hour budget (CPU-hours the study
+used) and the agent loop's answer-key checks. Bold: lowest loss. After the budget, Optuna's
+\texttt{units\_low\_lr} study reached 0.365.}\label{tab:cases}
 \setlength{\tabcolsep}{3pt}
 \begin{tabularx}{\linewidth}{@{}Yccc@{}}\toprule
 Case / \emph{agent key check} & Optuna & Agent loop & Rule table\\\midrule
-\texttt{units\_low\_lr} & 0.365 (45.8) & \textbf{0.308} (35.2) & 0.373 (52.4)\\
+\texttt{units\_low\_lr} & 0.406 (45.8) & \textbf{0.308} (35.2) & 0.373 (52.4)\\
 \multicolumn{4}{@{}l@{}}{\quad\emph{lr low $\ge10^{-4}$: pass; names the family: fail (no escalation)}}\\[2pt]
 \texttt{collapse} & 0.534 (44.1) & \textbf{0.233} (30.0) & 0.252 (39.2)\\
 \multicolumn{4}{@{}l@{}}{\quad\emph{lr high $\le3\times10^{-3}$ at first decision: fail ($10^{-2}$)}}\\[2pt]
@@ -194,20 +202,16 @@ Case / \emph{agent key check} & Optuna & Agent loop & Rule table\\\midrule
 \end{tabularx}
 \end{table}
 
-\begin{figure*}[!t]\centering
-\includegraphics[width=0.92\textwidth]{figures/progress.png}
-\caption{Best validation loss so far against CPU-hours charged, one study per condition and case;
-dashed: the 44 CPU-hour budget.}\label{fig:progress}
-\end{figure*}
-
 \textbf{Results.} Fig.~\ref{fig:progress} and Table~\ref{tab:cases} give the outcome. In
 \texttt{units\_low\_lr} the agent attributed the high error and the non-PD predictions to
-under-training and raised the learning rate, and then enabled the PD layer; both decisions
-improved the loss (0.391, 0.348, 0.308), whereas the rule table applied the PD layer first, as its
-rule dictates, and ended at 0.373. Because one validation family carries the planted label fault,
-these losses are measured against corrupted labels; re-scored on the correct labels the three best
-models give 0.257, 0.302 and 0.307, so the ranking holds. In \texttt{collapse} the agent moved the learning rate two
-decades down at its first decision, lowering the loss from 1.007 to 0.287 with less than a third of
+under-training and raised the learning rate, and then enabled the PD layer; both decisions were
+followed by reductions in the best loss (0.391, 0.348, 0.308), whereas the rule table applied the PD
+layer first, as its rule dictates, and ended at 0.373. Optuna's best within budget remained its
+first run (0.406). Because one validation family carries the planted label fault, these losses are
+measured against corrupted labels; re-scored against the correct labels, the best models within
+budget from the agent, rule-table and Optuna loops give 0.257, 0.307 and 0.341, respectively,
+preserving their ranking. In \texttt{collapse} the agent moved the learning rate two decades down
+at its first decision, after which the best loss fell from 1.007 to 0.287 with less than a third of
 the budget, while Optuna spent its budget on 83 cheap collapsing runs and reached 0.534. Its upper
 bound of $10^{-2}$, however, exceeded the key's $3\times10^{-3}$, so it fails the check as
 pre-registered, and the rule table, narrowing downward over six decisions, ended within the
@@ -233,8 +237,8 @@ covers it. A budget of 22 CPU-hours, sized from the earlier run count, was consu
 random round (7.0--21.2 CPU-hours, driven by width-512 runs of 7--11 CPU-hours each), so five of six
 cases were decided by the draw rather than by any decision; the budget was therefore doubled to
 44 CPU-hours, so that each loop can afford further rounds. Because the budget is a soft cap
-checked only between rounds, the rule-table loop overshot to 52.4 CPU-hours; truncating every study
-at 44 CPU-hours changes only Optuna's \texttt{units\_low\_lr} best, from 0.365 to 0.406. The studies took seven to
+checked only between rounds, the rule-table loop overshot to 52.4 CPU-hours; Table~\ref{tab:cases} therefore counts only runs
+within 44 CPU-hours, which changes only Optuna's \texttt{units\_low\_lr} best. The studies took seven to
 eight days of laptop wall time, were killed four times by application restarts and an operating
 system update, and are now launched outside the application under an hourly watchdog.
 \textbf{The human must stay in the loop} to set the answer keys and thresholds before any run,

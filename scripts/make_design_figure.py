@@ -1,6 +1,7 @@
 """Draw the agent-design figure for the lab reports (template item C1).
 
 Usage:
+    python scripts/make_design_figure.py --report 6   # final report, no status tags -> reports/figures/agent_design_paper.{pdf,png}
     python scripts/make_design_figure.py --report 5   # final presentation -> reports/figures/agent_design_final.{pdf,png}
     python scripts/make_design_figure.py --report 4   # Lab Report 4 -> reports/figures/agent_design_lr4.{pdf,png}
     python scripts/make_design_figure.py              # Lab Report 3 -> reports/figures/agent_design_lr3.{pdf,png}
@@ -39,6 +40,7 @@ PAD = 0.12           # minimum gap between text and box edge, in data units
 
 boxes = []           # (extent, texts) for the overflow check
 labels = []          # arrow labels, which must stay clear of every box
+SHOW_STATUS = True   # False for the final report, where "finished" tags read as run status
 
 
 def box(ax, x, y, w, h, style, title, body, status=None):
@@ -48,7 +50,7 @@ def box(ax, x, y, w, h, style, title, body, status=None):
                      fontweight="bold", color=INK),
              ax.text(x + w / 2, y + h - 0.62, body, ha="center", va="top", fontsize=FS_BODY,
                      color=INK, linespacing=1.35, multialignment="center")]
-    if status:
+    if status and SHOW_STATUS:
         done = status.startswith("finished")
         texts.append(ax.text(x + w - 0.15, y + 0.1, status, ha="right", va="bottom",
                              fontsize=FS_LABEL, color=DONE if done else MUTED,
@@ -96,6 +98,10 @@ def check_overflow(fig, ax):
 
 
 def main(report: int = 3):
+    global SHOW_STATUS
+    SHOW_STATUS = report != 6
+    paper = report == 6
+    report = min(report, 5)
     lr3 = report >= 3
     lr4 = report >= 4
     final = report == 5
@@ -201,7 +207,7 @@ def main(report: int = 3):
 
     check_overflow(fig, ax)
     OUT.mkdir(parents=True, exist_ok=True)
-    stem = "agent_design_final" if final else "agent_design_lr4" if lr4 else "agent_design_lr3" if lr3 else "agent_design"
+    stem = "agent_design_paper" if paper else "agent_design_final" if final else "agent_design_lr4" if lr4 else "agent_design_lr3" if lr3 else "agent_design"
     fig.savefig(OUT / f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(OUT / f"{stem}.png", dpi=200, bbox_inches="tight")
     print(f"Saved {OUT / stem}.pdf and .png")
@@ -209,5 +215,5 @@ def main(report: int = 3):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--report", type=int, choices=(2, 3, 4, 5), default=3)
+    parser.add_argument("--report", type=int, choices=(2, 3, 4, 5, 6), default=3)
     main(parser.parse_args().report)
