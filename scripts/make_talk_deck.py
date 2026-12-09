@@ -594,6 +594,28 @@ def s12_conclusion(prs):
              "response of realistic lattice specimens. (0:50)")
 
 
+def s15_thanks(prs):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s, DARK)
+    text(s, M + 0.1, 2.0, 7.6, 1.2, [[("Thank you!", {"color": ORANGE})]], size=54, font=HEAD,
+         bold=True, color=WHITE, name="Thanks")
+    text(s, M + 0.1, 3.3, 7.4, 0.9, ["Questions?"], size=36, font=HEAD, color=WHITE,
+         name="Questions")
+    text(s, M + 0.1, 5.55, 7.4, 1.0,
+         [[("Jamie Carpenter", {"bold": True, "color": WHITE})],
+          "An AI diagnostician for a lattice-stiffness surrogate  ·  AM/ME/CE 295"],
+         size=16, color=SOFT, space=4, name="Byline")
+    for i, n in enumerate(["cub_Z06.0_E1", "tet_Z04.0_E5", "cub_Z12.0_E19"]):
+        x, y = 8.75 + (i % 2) * 2.1, 0.95 + i * 1.95
+        card(s, x, y, 1.85, 1.85, fill=WHITE, name=f"Cell card {i + 1}")
+        pic = s.shapes.add_picture(cropped(CELLS / f"{n}.png"), Inches(x + 0.12), Inches(y + 0.1),
+                                   height=Inches(1.65))
+        pic.left = Inches(x + (1.85 - pic.width / 914400) / 2)
+        pic.name = f"Cell {n}"
+    number(s, len(prs.slides), dark=True)
+    notes(s, "Thank you. I am happy to take questions.")
+
+
 # --- backup slides ---------------------------------------------------------------------------
 
 def table(slide, x, y, w, rows, col_w, size=13, head_fill=DARK):
@@ -718,7 +740,7 @@ def main() -> None:
     prs.slide_width, prs.slide_height = Inches(W), Inches(H)
     for build in (s1_title, s1b_what_is, s2_lattices, s3a_why_surrogate, s3_surrogate, s4_error, s5_question, s5b_symptoms,
                   s6_system, s7_checks, s8_budget, s9_fair, s10_results,
-                  s12_conclusion, b1_cost, b2_rules, b3_planted, b4_nofault, b5_ai_cost):
+                  s12_conclusion, s15_thanks, b1_cost, b2_rules, b3_planted, b4_nofault, b5_ai_cost):
         build(prs)
     prs.core_properties.title = "An AI diagnostician for a lattice-stiffness surrogate"
     prs.core_properties.author = "Jamie Carpenter"
